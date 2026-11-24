@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Outlet, useNavigate, useLocation, Link as RouterLink } from 'react-router-dom';
 import {
     Box,
@@ -22,7 +22,9 @@ import {
     useTheme,
     Chip,
     Popover,
-    Button
+    Button,
+    Snackbar,
+    Alert
 } from '@mui/material';
 
 // Icons
@@ -71,6 +73,42 @@ export default function Layout() {
     // Notifications Popover Anchor
     const [notifAnchor, setNotifAnchor] = useState(null);
     const [notificationsList, setNotificationsList] = useState([]);
+    const [toast, setToast] = useState({ open: false, title: '', message: '', type: 'info' });
+
+    // Background Real-Time Notification Poller (runs every 7 seconds)
+    useEffect(() => {
+        if (!user) return;
+        let lastCount = unreadNotifications;
+
+        const pollNotifications = async () => {
+            try {
+                const res = await api.get('/notifications');
+                const count = res.data.unread_count || 0;
+                const list = res.data.data || [];
+                setNotificationsList(list);
+
+                if (count > lastCount && list.length > 0) {
+                    const latest = list[0];
+                    setToast({
+                        open: true,
+                        title: latest.title,
+                        message: latest.message,
+                        type: (latest.notification_type === 'danger' || latest.notification_type === 'error')
+                            ? 'error'
+                            : (latest.notification_type === 'success' ? 'success' : 'info')
+                    });
+                }
+                lastCount = count;
+                setUnreadNotifications(count);
+            } catch (err) {
+                // background poll failed silently
+            }
+        };
+
+        pollNotifications();
+        const intervalId = setInterval(pollNotifications, 7000);
+        return () => clearInterval(intervalId);
+    }, [user]);
     const handleNotifOpen = async (e) => {
         setNotifAnchor(e.currentTarget);
         try {
@@ -443,6 +481,30 @@ export default function Layout() {
             >
                 <Outlet />
             </Box>
+
+            {/* Instant Real-Time In-App Notification Toast */}
+            <Snackbar
+                open={toast.open}
+                autoHideDuration={7000}
+                onClose={() => setToast(prev => ({ ...prev, open: false }))}
+                anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
+                sx={{ mt: 7 }}
+            >
+                <Alert
+                    onClose={() => setToast(prev => ({ ...prev, open: false }))}
+                    severity={toast.type}
+                    variant="filled"
+                    elevation={6}
+                    sx={{ width: '100%', maxWidth: 450, fontWeight: 500 }}
+                >
+                    <Typography variant="subtitle2" fontWeight={800}>
+                        {toast.title}
+                    </Typography>
+                    <Typography variant="body2" sx={{ mt: 0.25, fontSize: '0.85rem' }}>
+                        {toast.message}
+                    </Typography>
+                </Alert>
+            </Snackbar>
         </Box>
     );
 }

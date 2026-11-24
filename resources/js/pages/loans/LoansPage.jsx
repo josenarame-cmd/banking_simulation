@@ -110,8 +110,8 @@ export default function LoansPage() {
     };
 
     // ── Load Personal Loans ───────────────────────────────────────
-    const loadData = async () => {
-        setLoading(true);
+    const loadData = async (silent = false) => {
+        if (!silent) setLoading(true);
         try {
             const [loansRes, accRes] = await Promise.all([
                 api.get('/my-loans'),
@@ -130,7 +130,7 @@ export default function LoansPage() {
         } catch (err) {
             console.error('Failed to load personal loans:', err);
         } finally {
-            setLoading(false);
+            if (!silent) setLoading(false);
         }
     };
 
@@ -138,6 +138,19 @@ export default function LoansPage() {
         if (authLoading) return;
         loadData();
     }, [user, statusFilter]);
+
+    // ── Auto-refresh loan status while any application is pending ──
+    useEffect(() => {
+        if (!user) return;
+        const hasPending = loans.some(l => l.status === 'pending');
+        if (!hasPending) return;
+
+        const pollTimer = setInterval(() => {
+            loadData(true); // silent background refresh
+        }, 5000);
+
+        return () => clearInterval(pollTimer);
+    }, [user, loans]);
 
     // ── Apply Submit ─────────────────────────────────────────────
     const handleApplySubmit = async (e) => {

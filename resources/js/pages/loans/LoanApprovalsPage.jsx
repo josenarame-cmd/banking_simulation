@@ -98,8 +98,8 @@ export default function LoanApprovalsPage() {
     };
 
     // ── Load All System Loans ─────────────────────────────────────
-    const loadData = async () => {
-        setLoading(true);
+    const loadData = async (silent = false) => {
+        if (!silent) setLoading(true);
         try {
             const res = await api.get('/loans', {
                 params: statusFilter !== 'all' ? { status: statusFilter } : {}
@@ -112,13 +112,22 @@ export default function LoanApprovalsPage() {
         } catch (err) {
             console.error('Failed to load loans:', err);
         } finally {
-            setLoading(false);
+            if (!silent) setLoading(false);
         }
     };
 
     useEffect(() => {
         if (authLoading) return;
         loadData();
+    }, [user, statusFilter]);
+
+    // ── Background Poller for Incoming Submissions ────────────────
+    useEffect(() => {
+        if (!user) return;
+        const pollId = setInterval(() => {
+            loadData(true); // silent refresh
+        }, 8000);
+        return () => clearInterval(pollId);
     }, [user, statusFilter]);
 
     // ── Open Review Modal ────────────────────────────────────────
@@ -722,3 +731,4 @@ export default function LoanApprovalsPage() {
         </Container>
     );
 }
+

@@ -24,7 +24,7 @@ class FeeService
         $minBalance = (float) ($account->accountType->minimum_balance ?? 0.00);
 
         if (($account->balance - $feeAmount) < $minBalance) {
-            throw new Exception("Account has insufficient balance (\${$account->balance}) to cover the fee of \${$feeAmount}.");
+            throw new Exception("Account has insufficient balance (FRW {$account->balance}) to cover the fee of FRW {$feeAmount}.");
         }
 
         return DB::transaction(function () use ($account, $feeType, $feeAmount, $customDescription, $actorId) {
@@ -79,7 +79,7 @@ class FeeService
 
             AuditLogService::log(
                 'FEE_APPLIED',
-                "Fee of \${$feeAmount} ({$feeType->name}) applied to {$lockedAccount->account_number}.",
+                "Fee of FRW {$feeAmount} ({$feeType->name}) applied to {$lockedAccount->account_number}.",
                 'Fee',
                 $fee->id,
                 ['fee_amount' => $feeAmount, 'account' => $lockedAccount->account_number],
@@ -89,7 +89,7 @@ class FeeService
             NotificationService::send(
                 $lockedAccount->user_id,
                 'Fee Deducted',
-                "A fee of \${$feeAmount} for {$feeType->name} was deducted from your account {$lockedAccount->account_number}.",
+                "A fee of FRW {$feeAmount} for {$feeType->name} was deducted from your account {$lockedAccount->account_number}.",
                 'info',
                 ['transaction_id' => $tx->id, 'fee_id' => $fee->id]
             );

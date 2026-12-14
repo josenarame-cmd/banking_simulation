@@ -91,12 +91,13 @@ export default function ApprovalsPage() {
         try {
             await api.post(endpoint, payload);
             setSuccessMsg(`Transaction successfully ${actionType}d!`);
-            await loadData();
+            void loadData();
             setTimeout(() => {
                 setSelectedApproval(null);
             }, 1000);
         } catch (err) {
             setErrorMsg(err.response?.data?.message || `Failed to ${actionType} transaction.`);
+            void loadData();
         } finally {
             setSubmitting(false);
         }
@@ -109,7 +110,7 @@ export default function ApprovalsPage() {
                     High-Value Transaction Approvals
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
-                    Two-step authorization workflow for transactions exceeding $10,000. Separation-of-duties rules enforced.
+                    Two-step authorization workflow for transactions exceeding FRW 10,000,000. Separation-of-duties rules enforced.
                 </Typography>
             </Box>
 
@@ -161,7 +162,7 @@ export default function ApprovalsPage() {
                                                     {tx?.reference}
                                                 </TableCell>
                                                 <TableCell sx={{ fontWeight: 800, color: 'primary.main', fontSize: '1rem' }}>
-                                                    ${Number(tx?.amount).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                                    {Number(tx?.amount).toLocaleString('en-US', { minimumFractionDigits: 2 })} FRW
                                                 </TableCell>
                                                 <TableCell>
                                                     {tx?.initiator?.name}
@@ -241,7 +242,7 @@ export default function ApprovalsPage() {
                                                 {app.transaction?.reference}
                                             </TableCell>
                                             <TableCell fontWeight={700}>
-                                                ${Number(app.transaction?.amount).toLocaleString()}
+                                                {Number(app.transaction?.amount).toLocaleString()} FRW
                                             </TableCell>
                                             <TableCell>
                                                 <StatusBadge status={app.status} />
@@ -276,7 +277,7 @@ export default function ApprovalsPage() {
                             Transaction Reference: <strong style={{ fontFamily: 'monospace' }}>{selectedApproval?.transaction?.reference}</strong>
                         </Typography>
                         <Typography variant="h5" fontWeight={800} color="primary" my={1}>
-                            ${Number(selectedApproval?.transaction?.amount).toLocaleString()}
+                            {Number(selectedApproval?.transaction?.amount).toLocaleString()} FRW
                         </Typography>
                         <Typography variant="body2">
                             From: <strong>{selectedApproval?.transaction?.from_account?.account_number}</strong> ({selectedApproval?.transaction?.initiator?.name})

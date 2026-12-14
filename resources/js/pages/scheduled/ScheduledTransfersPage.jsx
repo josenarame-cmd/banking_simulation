@@ -36,9 +36,11 @@ import FlashOnIcon from '@mui/icons-material/FlashOn';
 import StatusBadge from '../../components/StatusBadge';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../api/client';
+import { useLanguage } from '../../context/LanguageContext';
 
 export default function ScheduledTransfersPage() {
     const { user, isAdmin, isInstructor } = useAuth();
+    const { t, formatCurrency, language } = useLanguage();
 
     const [schedules, setSchedules] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -102,14 +104,14 @@ export default function ScheduledTransfersPage() {
                 start_date: startDate,
                 end_date: endDate || null,
             });
-            setCreateSuccess('Recurring transfer schedule created successfully!');
+            setCreateSuccess(t('scheduled.createSuccess'));
             await loadAll();
             setTimeout(() => {
                 setCreateOpen(false);
                 setAmount('');
             }, 1000);
         } catch (err) {
-            setCreateError(err.response?.data?.message || 'Failed to create schedule.');
+            setCreateError(err.response?.data?.message || t('scheduled.createFailed'));
         } finally {
             setSubmitting(false);
         }
@@ -120,17 +122,17 @@ export default function ScheduledTransfersPage() {
             await api.put(`/scheduled-transfers/${id}/status`, { status: newStatus });
             loadAll();
         } catch (err) {
-            alert(err.response?.data?.message || 'Failed to update status');
+            alert(err.response?.data?.message || t('scheduled.statusFailed'));
         }
     };
 
     const handleTriggerDueNow = async () => {
         try {
             const res = await api.post('/scheduled-transfers/trigger-now');
-            alert(`Execution complete! Processed: ${res.data.result.executed}, Failed: ${res.data.result.failed}.`);
+            alert(`${t('scheduled.executionComplete')} ${t('scheduled.processed')}: ${res.data.result.executed}, ${t('scheduled.failed')}: ${res.data.result.failed}.`);
             loadAll();
         } catch (err) {
-            alert(err.response?.data?.message || 'Execution error');
+            alert(err.response?.data?.message || t('scheduled.executionFailed'));
         }
     };
 
@@ -150,10 +152,10 @@ export default function ScheduledTransfersPage() {
             <Box display="flex" justifyContent="space-between" alignItems="center" mb={4}>
                 <Box>
                     <Typography variant="h4" fontWeight={800} gutterBottom>
-                        Scheduled & Recurring Transfers
+                        {t('scheduled.title')}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
-                        Configure automated standing orders (daily, weekly, or monthly) with idempotency controls.
+                        {t('scheduled.subtitle')}
                     </Typography>
                 </Box>
                 <Box display="flex" gap={1.5}>
@@ -164,7 +166,7 @@ export default function ScheduledTransfersPage() {
                             startIcon={<FlashOnIcon />}
                             onClick={handleTriggerDueNow}
                         >
-                            Trigger Due Now (Simulation)
+                            {t('scheduled.triggerDue')}
                         </Button>
                     )}
                     <Button
@@ -172,7 +174,7 @@ export default function ScheduledTransfersPage() {
                         startIcon={<AddIcon />}
                         onClick={() => { setCreateError(''); setCreateSuccess(''); setCreateOpen(true); }}
                     >
-                        Schedule Transfer
+                        {t('scheduled.scheduleTransfer')}
                     </Button>
                 </Box>
             </Box>
@@ -186,15 +188,15 @@ export default function ScheduledTransfersPage() {
                     <Table>
                         <TableHead>
                             <TableRow>
-                                <TableCell>Schedule ID</TableCell>
-                                {(isAdmin || isInstructor) && <TableCell>User</TableCell>}
-                                <TableCell>From Account</TableCell>
-                                <TableCell>To Account</TableCell>
-                                <TableCell align="right">Amount</TableCell>
-                                <TableCell>Frequency</TableCell>
-                                <TableCell>Next Run Date</TableCell>
-                                <TableCell>Status</TableCell>
-                                <TableCell align="center">Actions</TableCell>
+                                <TableCell>{t('scheduled.scheduleId')}</TableCell>
+                                {(isAdmin || isInstructor) && <TableCell>{t('common.applicant')}</TableCell>}
+                                <TableCell>{t('scheduled.fromAccount')}</TableCell>
+                                <TableCell>{t('scheduled.toAccount')}</TableCell>
+                                <TableCell align="right">{t('common.amount')}</TableCell>
+                                <TableCell>{t('scheduled.frequency')}</TableCell>
+                                <TableCell>{t('scheduled.nextRun')}</TableCell>
+                                <TableCell>{t('common.status')}</TableCell>
+                                <TableCell align="center">{t('common.actions')}</TableCell>
                             </TableRow>
                         </TableHead>
                         <TableBody>
@@ -207,7 +209,7 @@ export default function ScheduledTransfersPage() {
                             ) : schedules.length === 0 ? (
                                 <TableRow>
                                     <TableCell colSpan={9} align="center" sx={{ py: 4, color: 'text.secondary' }}>
-                                        No scheduled recurring transfers active.
+                                        {t('scheduled.noSchedules')}
                                     </TableCell>
                                 </TableRow>
                             ) : (
@@ -222,7 +224,7 @@ export default function ScheduledTransfersPage() {
                                             {sch.to_account?.account_number}
                                         </TableCell>
                                         <TableCell align="right" fontWeight={700}>
-                                            ${Number(sch.amount).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                            {Number(sch.amount).toLocaleString('en-US', { minimumFractionDigits: 2 })} FRW
                                         </TableCell>
                                         <TableCell>
                                             <Chip
@@ -233,7 +235,7 @@ export default function ScheduledTransfersPage() {
                                             />
                                         </TableCell>
                                         <TableCell sx={{ fontSize: '0.85rem' }}>
-                                            {new Date(sch.next_run_at).toLocaleString()}
+                                            {new Date(sch.next_run_at).toLocaleString(language === 'rw' ? 'rw-RW' : language === 'fr' ? 'fr-FR' : 'en-US')}
                                         </TableCell>
                                         <TableCell>
                                             <StatusBadge status={sch.status} />
@@ -262,7 +264,7 @@ export default function ScheduledTransfersPage() {
 
             {/* Create Schedule Modal */}
             <Dialog open={createOpen} onClose={() => setCreateOpen(false)} maxWidth="sm" fullWidth>
-                <DialogTitle fontWeight={700}>Create Automated Recurring Transfer</DialogTitle>
+                <DialogTitle fontWeight={700}>{t('scheduled.createTitle')}</DialogTitle>
                 <form onSubmit={handleCreateSubmit}>
                     <DialogContent dividers>
                         {createError && <Alert severity="error" sx={{ mb: 2 }}>{createError}</Alert>}
@@ -271,7 +273,7 @@ export default function ScheduledTransfersPage() {
                         <TextField
                             select
                             fullWidth
-                            label="Source Account"
+                            label={t('scheduled.sourceAccount')}
                             value={fromAccountId}
                             onChange={(e) => setFromAccountId(e.target.value)}
                             margin="normal"
@@ -279,7 +281,7 @@ export default function ScheduledTransfersPage() {
                         >
                             {accounts.map((a) => (
                                 <MenuItem key={a.id} value={a.id}>
-                                    {a.account_name} — {a.account_number} (${a.balance})
+                                    {a.account_name} — {a.account_number} ({a.balance} FRW)
                                 </MenuItem>
                             ))}
                         </TextField>
@@ -287,7 +289,7 @@ export default function ScheduledTransfersPage() {
                         <TextField
                             select
                             fullWidth
-                            label="Destination Account"
+                            label={t('scheduled.destinationAccount')}
                             value={toAccountId}
                             onChange={(e) => setToAccountId(e.target.value)}
                             margin="normal"
@@ -304,7 +306,7 @@ export default function ScheduledTransfersPage() {
                             <Grid item xs={6}>
                                 <TextField
                                     fullWidth
-                                    label="Transfer Amount ($)"
+                                    label={t('scheduled.transferAmount')}
                                     type="number"
                                     value={amount}
                                     onChange={(e) => setAmount(e.target.value)}
@@ -316,15 +318,15 @@ export default function ScheduledTransfersPage() {
                                 <TextField
                                     select
                                     fullWidth
-                                    label="Frequency"
+                                    label={t('scheduled.frequency')}
                                     value={frequency}
                                     onChange={(e) => setFrequency(e.target.value)}
                                     margin="normal"
                                     required
                                 >
-                                    <MenuItem value="daily">Daily</MenuItem>
-                                    <MenuItem value="weekly">Weekly</MenuItem>
-                                    <MenuItem value="monthly">Monthly</MenuItem>
+                                    <MenuItem value="daily">{t('scheduled.daily')}</MenuItem>
+                                    <MenuItem value="weekly">{t('scheduled.weekly')}</MenuItem>
+                                    <MenuItem value="monthly">{t('scheduled.monthly')}</MenuItem>
                                 </TextField>
                             </Grid>
                         </Grid>
@@ -333,7 +335,7 @@ export default function ScheduledTransfersPage() {
                             <Grid item xs={6}>
                                 <TextField
                                     fullWidth
-                                    label="First Run Date"
+                                    label={t('scheduled.firstRun')}
                                     type="date"
                                     value={startDate}
                                     onChange={(e) => setStartDate(e.target.value)}
@@ -345,7 +347,7 @@ export default function ScheduledTransfersPage() {
                             <Grid item xs={6}>
                                 <TextField
                                     fullWidth
-                                    label="End Date (optional)"
+                                    label={t('scheduled.endDate')}
                                     type="date"
                                     value={endDate}
                                     onChange={(e) => setEndDate(e.target.value)}
@@ -356,9 +358,9 @@ export default function ScheduledTransfersPage() {
                         </Grid>
                     </DialogContent>
                     <DialogActions sx={{ p: 2 }}>
-                        <Button onClick={() => setCreateOpen(false)}>Cancel</Button>
+                        <Button onClick={() => setCreateOpen(false)}>{t('common.cancel')}</Button>
                         <Button type="submit" variant="contained" disabled={submitting}>
-                            {submitting ? <CircularProgress size={20} /> : 'Save Recurring Transfer'}
+                            {submitting ? <CircularProgress size={20} /> : t('scheduled.save')}
                         </Button>
                     </DialogActions>
                 </form>
@@ -367,34 +369,34 @@ export default function ScheduledTransfersPage() {
             {/* Execution Logs Modal */}
             <Dialog open={logsOpen} onClose={() => setLogsOpen(false)} maxWidth="md" fullWidth>
                 <DialogTitle fontWeight={700}>
-                    Execution History for Schedule #{selectedScheduleId}
+                    {t('scheduled.executionHistory')} #{selectedScheduleId}
                 </DialogTitle>
                 <DialogContent dividers>
                     {logs.length === 0 ? (
                         <Typography color="text.secondary" textAlign="center" py={3}>
-                            No execution attempts recorded for this schedule yet.
+                            {t('scheduled.noExecutionLogs')}
                         </Typography>
                     ) : (
                         <TableContainer component={Paper} elevation={0}>
                             <Table size="small">
                                 <TableHead>
                                     <TableRow>
-                                        <TableCell>Execution Timestamp</TableCell>
-                                        <TableCell>Status</TableCell>
-                                        <TableCell>Transaction Reference</TableCell>
-                                        <TableCell>Details / Error</TableCell>
+                                        <TableCell>{t('scheduled.executionTimestamp')}</TableCell>
+                                        <TableCell>{t('common.status')}</TableCell>
+                                        <TableCell>{t('scheduled.transactionRef')}</TableCell>
+                                        <TableCell>{t('scheduled.detailsError')}</TableCell>
                                     </TableRow>
                                 </TableHead>
                                 <TableBody>
                                     {logs.map((log) => (
                                         <TableRow key={log.id}>
-                                            <TableCell>{new Date(log.execution_date).toLocaleString()}</TableCell>
+                                            <TableCell>{new Date(log.execution_date).toLocaleString(language === 'rw' ? 'rw-RW' : language === 'fr' ? 'fr-FR' : 'en-US')}</TableCell>
                                             <TableCell><StatusBadge status={log.status} /></TableCell>
                                             <TableCell sx={{ fontFamily: 'monospace' }}>
                                                 {log.transaction?.reference || '—'}
                                             </TableCell>
                                             <TableCell sx={{ color: log.status === 'failed' ? 'error.main' : 'text.secondary' }}>
-                                                {log.error_message || 'Successfully executed and settled.'}
+                                                {log.error_message || t('scheduled.successExecuted')}
                                             </TableCell>
                                         </TableRow>
                                     ))}
@@ -404,7 +406,7 @@ export default function ScheduledTransfersPage() {
                     )}
                 </DialogContent>
                 <DialogActions sx={{ p: 2 }}>
-                    <Button onClick={() => setLogsOpen(false)}>Close</Button>
+                    <Button onClick={() => setLogsOpen(false)}>{t('common.close')}</Button>
                 </DialogActions>
             </Dialog>
         </Container>

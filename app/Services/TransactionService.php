@@ -82,7 +82,7 @@ class TransactionService
 
             AuditLogService::log(
                 'DEPOSIT_COMPLETED',
-                "Deposit of \${$amount} credited to account {$lockedAccount->account_number}. Reference: {$ref}",
+                "Deposit of FRW {$amount} credited to account {$lockedAccount->account_number}. Reference: {$ref}",
                 'Transaction',
                 $tx->id,
                 ['amount' => $amount, 'new_balance' => $lockedAccount->balance],
@@ -92,7 +92,7 @@ class TransactionService
             NotificationService::send(
                 $lockedAccount->user_id,
                 'Deposit Confirmed',
-                "Successfully deposited \${$amount} into {$lockedAccount->account_name} ({$lockedAccount->account_number}). Balance: \${$lockedAccount->balance}.",
+                "Successfully deposited FRW {$amount} into {$lockedAccount->account_name} ({$lockedAccount->account_number}). Balance: FRW {$lockedAccount->balance}.",
                 'success',
                 ['transaction_id' => $tx->id, 'reference' => $ref]
             );
@@ -130,7 +130,7 @@ class TransactionService
 
         // Business Rule: Withdrawal limit check
         if ($accountType && $accountType->withdrawal_limit && $amount > (float) $accountType->withdrawal_limit) {
-            throw new Exception("Withdrawal amount (\${$amount}) exceeds the single transaction limit of \${$accountType->withdrawal_limit} for {$accountType->name}.");
+            throw new Exception("Withdrawal amount (FRW {$amount}) exceeds the single transaction limit of FRW {$accountType->withdrawal_limit} for {$accountType->name}.");
         }
 
         $userId = $initiatedBy ?? $account->user_id;
@@ -140,7 +140,7 @@ class TransactionService
 
             $minBalance = $accountType ? (float) $accountType->minimum_balance : 0.00;
             if (($lockedAccount->balance - $amount) < $minBalance) {
-                throw new Exception("Insufficient funds. Available: \${$lockedAccount->balance}. Minimum required balance: \${$minBalance}.");
+                throw new Exception("Insufficient funds. Available: FRW {$lockedAccount->balance}. Minimum required balance: FRW {$minBalance}.");
             }
 
             $ref = self::generateReference('WTH');
@@ -181,7 +181,7 @@ class TransactionService
 
             AuditLogService::log(
                 'WITHDRAWAL_COMPLETED',
-                "Withdrawal of \${$amount} debited from account {$lockedAccount->account_number}. Reference: {$ref}",
+                "Withdrawal of FRW {$amount} debited from account {$lockedAccount->account_number}. Reference: {$ref}",
                 'Transaction',
                 $tx->id,
                 ['amount' => $amount, 'new_balance' => $lockedAccount->balance],
@@ -191,7 +191,7 @@ class TransactionService
             NotificationService::send(
                 $lockedAccount->user_id,
                 'Withdrawal Confirmed',
-                "Withdrew \${$amount} from {$lockedAccount->account_name} ({$lockedAccount->account_number}). Remaining balance: \${$lockedAccount->balance}.",
+                "Withdrew FRW {$amount} from {$lockedAccount->account_name} ({$lockedAccount->account_number}). Remaining balance: FRW {$lockedAccount->balance}.",
                 'info',
                 ['transaction_id' => $tx->id, 'reference' => $ref]
             );

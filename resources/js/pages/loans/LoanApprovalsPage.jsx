@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
     Container,
@@ -50,6 +50,7 @@ import AssignmentTurnedInIcon from '@mui/icons-material/AssignmentTurnedIn';
 
 import StatusBadge from '../../components/StatusBadge';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 import api from '../../api/client';
 
 function formatBytes(bytes) {
@@ -59,8 +60,21 @@ function formatBytes(bytes) {
     return (bytes / 1048576).toFixed(1) + ' MB';
 }
 
+function formatLoanDateTime(value, language) {
+    if (!value) return '—';
+    const locale = language === 'rw' ? 'rw-RW' : language === 'fr' ? 'fr-FR' : 'en-US';
+    return new Date(value).toLocaleString(locale, {
+        year: 'numeric',
+        month: 'short',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+    });
+}
+
 export default function LoanApprovalsPage() {
     const { user, loading: authLoading } = useAuth();
+    const { t, formatCurrency, language } = useLanguage();
     const navigate = useNavigate();
 
     const isAdmin   = user?.role === 'admin';
@@ -71,6 +85,7 @@ export default function LoanApprovalsPage() {
 
     const [loans, setLoans]     = useState([]);
     const [loading, setLoading] = useState(true);
+    const loanRequestInFlight = useRef(false);
 
     // ── Review Modal (details + docs + decision) ──────────────────
     const [reviewLoan, setReviewLoan]           = useState(null);
@@ -99,6 +114,9 @@ export default function LoanApprovalsPage() {
 
     // ── Load All System Loans ─────────────────────────────────────
     const loadData = async (silent = false) => {
+        if (loanRequestInFlight.current) return;
+
+        loanRequestInFlight.current = true;
         if (!silent) setLoading(true);
         try {
             const res = await api.get('/loans', {
@@ -112,6 +130,7 @@ export default function LoanApprovalsPage() {
         } catch (err) {
             console.error('Failed to load loans:', err);
         } finally {
+            loanRequestInFlight.current = false;
             if (!silent) setLoading(false);
         }
     };
@@ -124,10 +143,17 @@ export default function LoanApprovalsPage() {
     // ── Background Poller for Incoming Submissions ────────────────
     useEffect(() => {
         if (!user) return;
-        const pollId = setInterval(() => {
-            loadData(true); // silent refresh
-        }, 8000);
-        return () => clearInterval(pollId);
+        let active = true;
+        let pollId;
+        const poll = async () => {
+            await loadData(true);
+            if (active) pollId = setTimeout(poll, 30000);
+        };
+        pollId = setTimeout(poll, 30000);
+        return () => {
+            active = false;
+            clearTimeout(pollId);
+        };
     }, [user, statusFilter]);
 
     // ── Open Review Modal ────────────────────────────────────────
@@ -142,7 +168,7 @@ export default function LoanApprovalsPage() {
             const res = await api.get(`/loans/${loanId}`);
             setReviewLoan(res.data.loan);
         } catch (err) {
-            alert('Failed to load loan details: ' + (err.response?.data?.message || err.message));
+            alert(t('loanApprovals.loadFailed') + ' ' + (err.response?.data?.message || err.message));
         } finally {
             setReviewLoading(false);
         }
@@ -150,17 +176,25 @@ export default function LoanApprovalsPage() {
 
     // ── Approve ──────────────────────────────────────────────────
     const handleApproveLoan = async () => {
-        if (!window.confirm('Approve this loan and disburse principal funds into the client account?')) return;
+        if (!window.confirm(t('loanApprovals.confirmApprove'))) return;
         setActionSubmitting(true);
         setActionError('');
+        setActionSuccess('');
         try {
-            await api.post(`/loans/${reviewLoan.id}/approve`, { notes: approveNotes });
-            setActionSuccess('Loan approved and funds disbursed successfully!');
-            await loadData();
-            const res = await api.get(`/loans/${reviewLoan.id}`);
-            setReviewLoan(res.data.loan);
+            const response = await api.post(`/loans/${reviewLoan.id}/approve`, { notes: approveNotes });
+            const decidedLoan = { ...reviewLoan, ...response.data.loan };
+            setActionSuccess(t('loanApprovals.approveSuccess'));
+            setReviewLoan(decidedLoan);
+            setLoans((current) => {
+                const updated = current.map((loan) => loan.id === decidedLoan.id ? { ...loan, ...decidedLoan } : loan);
+                if (statusFilter !== 'all' && decidedLoan.status !== statusFilter) {
+                    return updated.filter((loan) => loan.id !== decidedLoan.id);
+                }
+                return current.some((loan) => loan.id === decidedLoan.id) ? updated : [decidedLoan, ...updated];
+            });
+            void loadData(true);
         } catch (err) {
-            setActionError(err.response?.data?.message || 'Approval failed.');
+            setActionError(err.response?.data?.message || t('loanApprovals.approvalFailed'));
         } finally {
             setActionSubmitting(false);
         }
@@ -169,20 +203,28 @@ export default function LoanApprovalsPage() {
     // ── Reject ───────────────────────────────────────────────────
     const handleRejectLoan = async () => {
         if (!rejectReason.trim()) {
-            setActionError('Please enter a rejection reason.');
+            setActionError(t('loanApprovals.rejectReasonRequired'));
             return;
         }
-        if (!window.confirm('Reject this loan application?')) return;
+        if (!window.confirm(t('loanApprovals.confirmReject'))) return;
         setActionSubmitting(true);
         setActionError('');
+        setActionSuccess('');
         try {
-            await api.post(`/loans/${reviewLoan.id}/reject`, { reason: rejectReason });
-            setActionSuccess('Loan has been rejected.');
-            await loadData();
-            const res = await api.get(`/loans/${reviewLoan.id}`);
-            setReviewLoan(res.data.loan);
+            const response = await api.post(`/loans/${reviewLoan.id}/reject`, { reason: rejectReason });
+            const decidedLoan = { ...reviewLoan, ...response.data.loan };
+            setActionSuccess(t('loanApprovals.rejectSuccess'));
+            setReviewLoan(decidedLoan);
+            setLoans((current) => {
+                const updated = current.map((loan) => loan.id === decidedLoan.id ? { ...loan, ...decidedLoan } : loan);
+                if (statusFilter !== 'all' && decidedLoan.status !== statusFilter) {
+                    return updated.filter((loan) => loan.id !== decidedLoan.id);
+                }
+                return current.some((loan) => loan.id === decidedLoan.id) ? updated : [decidedLoan, ...updated];
+            });
+            void loadData(true);
         } catch (err) {
-            setActionError(err.response?.data?.message || 'Rejection failed.');
+            setActionError(err.response?.data?.message || t('loanApprovals.rejectFailed'));
         } finally {
             setActionSubmitting(false);
         }
@@ -195,7 +237,7 @@ export default function LoanApprovalsPage() {
             const res = await api.get(`/loans/${loanId}`);
             setViewLoan(res.data.loan);
         } catch (err) {
-            alert('Failed to load schedule: ' + (err.response?.data?.message || err.message));
+            alert(t('loanApprovals.scheduleLoadFailed') + ' ' + (err.response?.data?.message || err.message));
         } finally {
             setScheduleLoading(false);
         }
@@ -209,13 +251,13 @@ export default function LoanApprovalsPage() {
                     <Box display="flex" alignItems="center" gap={1.5}>
                         <AssignmentTurnedInIcon color="primary" sx={{ fontSize: 32 }} />
                         <Typography variant="h4" fontWeight={800}>
-                            Loan Review & Approvals Oversight
+                            {t('loanApprovals.title')}
                         </Typography>
                     </Box>
                     <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
                         {isAdmin
-                            ? 'Evaluate institutional loan applications, examine client verification documents, and execute approvals with immediate fund disbursement.'
-                            : 'Compliance Oversight: Review client credit requests and examine verification documents in read-only mode.'}
+                            ? t('loanApprovals.subtitleAdmin')
+                            : t('loanApprovals.subtitleOfficer')}
                     </Typography>
                 </Box>
             </Box>
@@ -223,19 +265,18 @@ export default function LoanApprovalsPage() {
             {/* Officer read-only notice */}
             {isOfficer && (
                 <Alert severity="info" icon={<LockIcon />} sx={{ mb: 2.5 }}>
-                    <strong>Compliance Officer Oversight Mode</strong> — You have full visibility to examine loan applications
-                    and client-submitted verification documents. Final approval and fund disbursement is reserved for System Administrators.
+                    {t('loanApprovals.officerNotice')}
                 </Alert>
             )}
 
             {/* Status Filter Chips */}
             <Box mb={3} display="flex" gap={1} flexWrap="wrap">
                 {[
-                    { label: 'All Applications', value: 'all' },
-                    { label: 'Pending Approval', value: 'pending' },
-                    { label: 'Active Facilities', value: 'active' },
-                    { label: 'Paid / Completed', value: 'paid' },
-                    { label: 'Rejected',         value: 'rejected' },
+                    { label: t('loanApprovals.filterAll'), value: 'all' },
+                    { label: t('loanApprovals.filterPending'), value: 'pending' },
+                    { label: t('loanApprovals.filterActive'), value: 'active' },
+                    { label: t('loanApprovals.filterPaid'), value: 'paid' },
+                    { label: t('loanApprovals.filterRejected'), value: 'rejected' },
                 ].map((s) => (
                     <Chip
                         key={s.value}
@@ -258,29 +299,31 @@ export default function LoanApprovalsPage() {
                     <Table>
                         <TableHead>
                             <TableRow>
-                                <TableCell>Loan ID</TableCell>
-                                <TableCell>Applicant</TableCell>
-                                <TableCell>Target Account</TableCell>
-                                <TableCell align="right">Principal</TableCell>
-                                <TableCell align="right">Total Obligation</TableCell>
-                                <TableCell align="right">Remaining</TableCell>
-                                <TableCell>Term / Rate</TableCell>
-                                <TableCell>Documents</TableCell>
-                                <TableCell>Status</TableCell>
-                                <TableCell align="center">Review Actions</TableCell>
+                                <TableCell>{t('loans.tableId')}</TableCell>
+                                <TableCell>{t('common.applicant')}</TableCell>
+                                <TableCell>{t('loans.tableAccount')}</TableCell>
+                                <TableCell align="right">{t('loans.tablePrincipal')}</TableCell>
+                                <TableCell align="right">{t('loans.tableTotal')}</TableCell>
+                                <TableCell align="right">{t('loans.tableRemaining')}</TableCell>
+                                <TableCell>{t('loans.tableTerm')}</TableCell>
+                                <TableCell>{t('loans.requestedAt')}</TableCell>
+                                <TableCell>{t('loans.decisionAt')}</TableCell>
+                                <TableCell>{t('loans.tableDocs')}</TableCell>
+                                <TableCell>{t('common.status')}</TableCell>
+                                <TableCell align="center">{t('common.actions')}</TableCell>
                             </TableRow>
                         </TableHead>
                         <TableBody>
                             {loading && loans.length === 0 ? (
                                 <TableRow>
-                                    <TableCell colSpan={10} align="center" sx={{ py: 5 }}>
+                                    <TableCell colSpan={12} align="center" sx={{ py: 5 }}>
                                         <CircularProgress size={32} />
                                     </TableCell>
                                 </TableRow>
                             ) : loans.length === 0 ? (
                                 <TableRow>
-                                    <TableCell colSpan={10} align="center" sx={{ py: 4, color: 'text.secondary' }}>
-                                        No loan applications found matching criteria.
+                                    <TableCell colSpan={12} align="center" sx={{ py: 4, color: 'text.secondary' }}>
+                                        {t('loans.noLoansFound')}
                                     </TableCell>
                                 </TableRow>
                             ) : (
@@ -301,16 +344,22 @@ export default function LoanApprovalsPage() {
                                             {loan.account?.account_number || 'N/A'}
                                         </TableCell>
                                         <TableCell align="right" sx={{ fontWeight: 700 }}>
-                                            ${Number(loan.principal_amount).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                            {formatCurrency(loan.principal_amount)}
                                         </TableCell>
                                         <TableCell align="right">
-                                            ${Number(loan.total_payable).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                            {formatCurrency(loan.total_payable)}
                                         </TableCell>
                                         <TableCell align="right" sx={{ fontWeight: 800, color: Number(loan.remaining_balance) > 0 ? 'error.main' : 'success.main' }}>
-                                            ${Number(loan.remaining_balance).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                            {formatCurrency(loan.remaining_balance)}
                                         </TableCell>
                                         <TableCell>
-                                            {loan.term_months} mos @ {loan.interest_rate}%
+                                            {loan.term_months} {t('loans.months')} @ {loan.interest_rate}%
+                                        </TableCell>
+                                        <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                                            {formatLoanDateTime(loan.requested_at, language)}
+                                        </TableCell>
+                                        <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                                            {formatLoanDateTime(loan.approved_at || loan.rejected_at, language)}
                                         </TableCell>
                                         <TableCell>
                                             {(loan.loan_documents?.length || 0) > 0 ? (
@@ -322,7 +371,7 @@ export default function LoanApprovalsPage() {
                                                     variant="outlined"
                                                 />
                                             ) : (
-                                                <Typography variant="caption" color="text.disabled">No docs</Typography>
+                                                <Typography variant="caption" color="text.disabled">{t('loans.noDocs')}</Typography>
                                             )}
                                         </TableCell>
                                         <TableCell>
@@ -330,14 +379,14 @@ export default function LoanApprovalsPage() {
                                         </TableCell>
                                         <TableCell align="center">
                                             <Stack direction="row" spacing={1} justifyContent="center">
-                                                <Tooltip title="View amortization schedule">
+                                                <Tooltip title={t('loans.scheduleModalTitle')}>
                                                     <Button
                                                         size="small"
                                                         variant="text"
                                                         startIcon={<ScheduleIcon />}
                                                         onClick={() => handleViewSchedule(loan.id)}
                                                     >
-                                                        Schedule
+                                                        {t('loans.scheduleBtn')}
                                                     </Button>
                                                 </Tooltip>
 
@@ -349,8 +398,8 @@ export default function LoanApprovalsPage() {
                                                     onClick={() => handleOpenReview(loan.id)}
                                                 >
                                                     {loan.status === 'pending'
-                                                        ? (isAdmin ? 'Review & Decide' : 'Review (Read-Only)')
-                                                        : 'View Details'}
+                                                        ? (isAdmin ? t('loanApprovals.reviewDecideBtn') : t('loanApprovals.reviewReadOnlyBtn'))
+                                                        : t('common.details')}
                                                 </Button>
                                             </Stack>
                                         </TableCell>
@@ -368,9 +417,9 @@ export default function LoanApprovalsPage() {
             <Dialog open={Boolean(reviewLoan)} onClose={() => setReviewLoan(null)} maxWidth="md" fullWidth>
                 <DialogTitle fontWeight={700} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                     {isAdmin ? <GavelIcon color="warning" /> : <VisibilityIcon color="info" />}
-                    Loan Submission #{reviewLoan?.id} — {isAdmin ? 'Review & Decision' : 'Compliance Inspection'}
+                    {t('loanApprovals.reviewModalTitle')} #{reviewLoan?.id} — {isAdmin ? t('loanApprovals.reviewSubmission') : t('common.details')}
                     {isOfficer && (
-                        <Chip icon={<LockIcon />} label="Read-Only" size="small" color="info" sx={{ ml: 'auto' }} />
+                        <Chip icon={<LockIcon />} label={t('common.readOnly')} size="small" color="info" sx={{ ml: 'auto' }} />
                     )}
                 </DialogTitle>
                 <DialogContent dividers>
@@ -379,38 +428,38 @@ export default function LoanApprovalsPage() {
 
                     {/* ── Summary ── */}
                     <Typography variant="subtitle2" fontWeight={700} color="text.secondary" gutterBottom>
-                        APPLICATION DETAILS
+                        {t('loanApprovals.appDetailsTitle')}
                     </Typography>
                     <Grid container spacing={2} sx={{ mb: 2 }}>
                         <Grid item xs={6} sm={3}>
-                            <Typography variant="caption" color="text.secondary">Applicant</Typography>
+                            <Typography variant="caption" color="text.secondary">{t('common.applicant')}</Typography>
                             <Typography fontWeight={700}>{reviewLoan?.user?.name || 'N/A'}</Typography>
                             <Typography variant="caption">{reviewLoan?.user?.email || ''}</Typography>
                         </Grid>
                         <Grid item xs={6} sm={3}>
-                            <Typography variant="caption" color="text.secondary">Principal Amount</Typography>
+                            <Typography variant="caption" color="text.secondary">{t('loans.tablePrincipal')}</Typography>
                             <Typography fontWeight={700} color="primary">
-                                ${Number(reviewLoan?.principal_amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                {formatCurrency(reviewLoan?.principal_amount || 0)}
                             </Typography>
                         </Grid>
                         <Grid item xs={6} sm={3}>
-                            <Typography variant="caption" color="text.secondary">Term / Rate</Typography>
-                            <Typography fontWeight={700}>{reviewLoan?.term_months} months @ {reviewLoan?.interest_rate}%</Typography>
+                            <Typography variant="caption" color="text.secondary">{t('loans.tableTerm')}</Typography>
+                            <Typography fontWeight={700}>{reviewLoan?.term_months} {t('loans.months')} @ {reviewLoan?.interest_rate}%</Typography>
                         </Grid>
                         <Grid item xs={6} sm={3}>
-                            <Typography variant="caption" color="text.secondary">Facility Status</Typography>
+                            <Typography variant="caption" color="text.secondary">{t('common.status')}</Typography>
                             <Box mt={0.5}><StatusBadge status={reviewLoan?.status} /></Box>
                         </Grid>
                         <Grid item xs={12}>
-                            <Typography variant="caption" color="text.secondary">Loan Purpose / Business Case</Typography>
+                            <Typography variant="caption" color="text.secondary">{t('loans.purposeLabel')}</Typography>
                             <Typography sx={{ bgcolor: 'action.hover', p: 1.5, borderRadius: 1.5, mt: 0.5 }}>
-                                {reviewLoan?.purpose || 'No purpose stated.'}
+                                {reviewLoan?.purpose || t('loans.noPurpose')}
                             </Typography>
                         </Grid>
                         {reviewLoan?.rejection_reason && (
                             <Grid item xs={12}>
                                 <Alert severity="error">
-                                    <strong>Rejection Reason:</strong> {reviewLoan.rejection_reason}
+                                    <strong>{t('loans.rejectionAlert')}</strong> {reviewLoan.rejection_reason}
                                 </Alert>
                             </Grid>
                         )}
@@ -420,11 +469,11 @@ export default function LoanApprovalsPage() {
 
                     {/* ── Client Documents ── */}
                     <Typography variant="subtitle2" fontWeight={700} color="text.secondary" gutterBottom>
-                        CLIENT-SUBMITTED VERIFICATION DOCUMENTS ({reviewLoan?.loan_documents?.length || 0})
+                        {t('loanApprovals.clientDocsTitle')} ({reviewLoan?.loan_documents?.length || 0})
                     </Typography>
                     {(!reviewLoan?.loan_documents || reviewLoan.loan_documents.length === 0) ? (
                         <Alert severity="warning" sx={{ mb: 2 }}>
-                            No supporting verification documents were submitted with this application.
+                            {t('loanApprovals.noDocsAlert')}
                         </Alert>
                     ) : (
                         <List dense sx={{ mb: 2 }}>
@@ -441,9 +490,9 @@ export default function LoanApprovalsPage() {
                                                 startIcon={<DescriptionIcon />}
                                                 onClick={() => setPreviewDoc(doc)}
                                             >
-                                                Read Document
+                                                {t('common.readDocument')}
                                             </Button>
-                                            <Tooltip title="Open in new browser tab">
+                                            <Tooltip title={t('common.openNewTab')}>
                                                 <IconButton
                                                     size="small"
                                                     color="primary"
@@ -479,15 +528,15 @@ export default function LoanApprovalsPage() {
                             <Box display="flex" justifyContent="space-between" alignItems="center" mb={1.5} flexWrap="wrap" gap={1}>
                                 <Box>
                                     <Typography variant="subtitle2" fontWeight={800}>
-                                        ADMINISTRATIVE DECISION
+                                        {t('loanApprovals.adminDecisionTitle')}
                                     </Typography>
                                     <Typography variant="caption" color="text.secondary">
-                                        Examine applicant documentation above, then record your approval or rejection decision.
+                                        {t('loanApprovals.adminDecisionHelp')}
                                     </Typography>
                                 </Box>
                                 <Tabs value={actionTab} onChange={(_, v) => setActionTab(v)} sx={{ minHeight: 36 }}>
-                                    <Tab label="✅ Approve & Disburse" sx={{ minHeight: 36, fontWeight: 700 }} />
-                                    <Tab label="❌ Reject Application" sx={{ minHeight: 36, fontWeight: 700, color: 'error.main' }} />
+                                    <Tab label={t('loanApprovals.tabApprove')} sx={{ minHeight: 36, fontWeight: 700 }} />
+                                    <Tab label={t('loanApprovals.tabReject')} sx={{ minHeight: 36, fontWeight: 700, color: 'error.main' }} />
                                 </Tabs>
                             </Box>
 
@@ -496,16 +545,16 @@ export default function LoanApprovalsPage() {
                             {actionTab === 0 && (
                                 <Box>
                                     <Alert severity="success" sx={{ mb: 2 }}>
-                                        <strong>Disbursement Target:</strong> Approving will disburse <strong>${Number(reviewLoan?.principal_amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong> directly into client account <strong>{reviewLoan?.account?.account_number}</strong>.
+                                        <strong>{t('loans.receivingAccount')}:</strong> {t('loanApprovals.disburseTargetAlert')} (<strong>{formatCurrency(reviewLoan?.principal_amount || 0)}</strong> &rarr; <strong>{reviewLoan?.account?.account_number}</strong>).
                                     </Alert>
                                     <TextField
                                         fullWidth
                                         multiline
                                         rows={2}
-                                        label="Reviewer Verification Notes (optional)"
+                                        label={t('loanApprovals.reviewNotesLabel')}
                                         value={approveNotes}
                                         onChange={(e) => setApproveNotes(e.target.value)}
-                                        placeholder="e.g. Identity and income verified through submitted documents. Approved without conditions."
+                                        placeholder={t('loanApprovals.reviewNotesPlaceholder')}
                                         sx={{ mb: 2 }}
                                     />
                                     <Button
@@ -516,7 +565,7 @@ export default function LoanApprovalsPage() {
                                         onClick={handleApproveLoan}
                                         disabled={actionSubmitting}
                                     >
-                                        Approve & Disburse ${Number(reviewLoan?.principal_amount || 0).toLocaleString()}
+                                        {t('loanApprovals.approveAndDisburseBtn')} ({formatCurrency(reviewLoan?.principal_amount || 0)})
                                     </Button>
                                 </Box>
                             )}
@@ -524,16 +573,16 @@ export default function LoanApprovalsPage() {
                             {actionTab === 1 && (
                                 <Box>
                                     <Alert severity="warning" sx={{ mb: 2 }}>
-                                        Rejecting this loan request will notify the applicant and mark the facility as declined.
+                                        {t('loanApprovals.rejectWarningAlert')}
                                     </Alert>
                                     <TextField
                                         fullWidth
                                         multiline
                                         rows={3}
-                                        label="Reason for Rejection *"
+                                        label={t('loanApprovals.rejectReasonLabel')}
                                         value={rejectReason}
                                         onChange={(e) => setRejectReason(e.target.value)}
-                                        placeholder="e.g. Identity or proof of income document is unreadable or insufficient to meet risk requirements."
+                                        placeholder={t('loanApprovals.rejectReasonPlaceholder')}
                                         sx={{ mb: 2 }}
                                         required
                                     />
@@ -545,7 +594,7 @@ export default function LoanApprovalsPage() {
                                         onClick={handleRejectLoan}
                                         disabled={actionSubmitting}
                                     >
-                                        Confirm Rejection
+                                        {t('loanApprovals.confirmRejectBtn')}
                                     </Button>
                                 </Box>
                             )}
@@ -557,8 +606,7 @@ export default function LoanApprovalsPage() {
                         <>
                             <Divider sx={{ my: 2 }} />
                             <Alert severity="info" icon={<LockIcon />}>
-                                <strong>Compliance Officer — Oversight Complete.</strong> You have reviewed the application and
-                                supporting documents. Only an Administrator has authority to approve or reject this submission.
+                                {t('loanApprovals.officerCompleteNotice')}
                             </Alert>
                         </>
                     )}
@@ -568,14 +616,15 @@ export default function LoanApprovalsPage() {
                         <>
                             <Divider sx={{ my: 2 }} />
                             <Alert severity={reviewLoan?.status === 'active' ? 'success' : 'warning'}>
-                                This application has already been <strong>{reviewLoan?.status}</strong>.
-                                {reviewLoan?.approved_at && ` Decision logged on ${new Date(reviewLoan.approved_at).toLocaleDateString()}.`}
+                                {t('loanApprovals.alreadyDecidedAlert')} ({reviewLoan?.status})
+                                {reviewLoan?.approved_at && ` — ${t('loans.approvedAt')}: ${formatLoanDateTime(reviewLoan.approved_at, language)}`}
+                                {reviewLoan?.rejected_at && ` — ${t('loans.rejectedAt')}: ${formatLoanDateTime(reviewLoan.rejected_at, language)}`}
                             </Alert>
                         </>
                     )}
                 </DialogContent>
                 <DialogActions sx={{ p: 2 }}>
-                    <Button onClick={() => setReviewLoan(null)}>Close</Button>
+                    <Button onClick={() => setReviewLoan(null)}>{t('common.close')}</Button>
                 </DialogActions>
             </Dialog>
 
@@ -584,16 +633,16 @@ export default function LoanApprovalsPage() {
             ═══════════════════════════════════════════════════════════ */}
             <Dialog open={Boolean(viewLoan)} onClose={() => setViewLoan(null)} maxWidth="md" fullWidth>
                 <DialogTitle fontWeight={700}>
-                    Loan #{viewLoan?.id} — Amortization Schedule
+                    {t('loans.scheduleModalTitle')} #{viewLoan?.id}
                 </DialogTitle>
                 <DialogContent dividers>
                     <Box display="flex" justifyContent="space-between" mb={2} flexWrap="wrap" gap={1}>
                         <Typography variant="body2">
-                            Principal: <strong>${Number(viewLoan?.principal_amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong>
-                            {' | '}Total Obligation: <strong>${Number(viewLoan?.total_payable || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong>
+                            {t('loans.tablePrincipal')}: <strong>{formatCurrency(viewLoan?.principal_amount || 0)}</strong>
+                            {' | '}{t('loans.tableTotal')}: <strong>{formatCurrency(viewLoan?.total_payable || 0)}</strong>
                         </Typography>
                         <Typography variant="body2">
-                            Remaining: <strong style={{ color: '#ef4444' }}>${Number(viewLoan?.remaining_balance || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong>
+                            {t('loans.tableRemaining')}: <strong style={{ color: '#ef4444' }}>{formatCurrency(viewLoan?.remaining_balance || 0)}</strong>
                         </Typography>
                     </Box>
 
@@ -601,13 +650,13 @@ export default function LoanApprovalsPage() {
                         <Table size="small">
                             <TableHead>
                                 <TableRow>
-                                    <TableCell>#</TableCell>
-                                    <TableCell>Due Date</TableCell>
-                                    <TableCell align="right">Principal</TableCell>
-                                    <TableCell align="right">Interest</TableCell>
-                                    <TableCell align="right">Total Due</TableCell>
-                                    <TableCell align="right">Paid</TableCell>
-                                    <TableCell align="center">Status</TableCell>
+                                    <TableCell>{t('loans.schedNumber')}</TableCell>
+                                    <TableCell>{t('loans.schedDueDate')}</TableCell>
+                                    <TableCell align="right">{t('loans.schedPrincipal')}</TableCell>
+                                    <TableCell align="right">{t('loans.schedInterest')}</TableCell>
+                                    <TableCell align="right">{t('loans.schedTotalDue')}</TableCell>
+                                    <TableCell align="right">{t('loans.schedPaid')}</TableCell>
+                                    <TableCell align="center">{t('loans.schedStatus')}</TableCell>
                                 </TableRow>
                             </TableHead>
                             <TableBody>
@@ -615,11 +664,11 @@ export default function LoanApprovalsPage() {
                                     <TableRow key={sch.id}>
                                         <TableCell sx={{ fontWeight: 600 }}>{sch.installment_number}</TableCell>
                                         <TableCell>{sch.due_date}</TableCell>
-                                        <TableCell align="right">${Number(sch.principal_amount).toFixed(2)}</TableCell>
-                                        <TableCell align="right">${Number(sch.interest_amount).toFixed(2)}</TableCell>
-                                        <TableCell align="right" sx={{ fontWeight: 700 }}>${Number(sch.total_amount).toFixed(2)}</TableCell>
+                                        <TableCell align="right">{formatCurrency(sch.principal_amount)}</TableCell>
+                                        <TableCell align="right">{formatCurrency(sch.interest_amount)}</TableCell>
+                                        <TableCell align="right" sx={{ fontWeight: 700 }}>{formatCurrency(sch.total_amount)}</TableCell>
                                         <TableCell align="right" sx={{ color: 'success.main', fontWeight: 700 }}>
-                                            ${Number(sch.paid_amount).toFixed(2)}
+                                            {formatCurrency(sch.paid_amount)}
                                         </TableCell>
                                         <TableCell align="center">
                                             <StatusBadge status={sch.status} />
@@ -631,7 +680,7 @@ export default function LoanApprovalsPage() {
                     </TableContainer>
                 </DialogContent>
                 <DialogActions sx={{ p: 2 }}>
-                    <Button onClick={() => setViewLoan(null)}>Close</Button>
+                    <Button onClick={() => setViewLoan(null)}>{t('common.close')}</Button>
                 </DialogActions>
             </Dialog>
 
@@ -653,7 +702,6 @@ export default function LoanApprovalsPage() {
                             </Typography>
                             <Typography variant="caption" color="text.secondary">
                                 Document Category: <strong>{previewDoc?.document_type_label || previewDoc?.document_type}</strong>
-                                {previewDoc?.file_size ? ` • ${formatBytes(previewDoc.file_size)}` : ''}
                             </Typography>
                         </Box>
                     </Box>
@@ -664,7 +712,7 @@ export default function LoanApprovalsPage() {
                             startIcon={<DownloadIcon />}
                             href={getDocumentUrl(previewDoc?.id) + '&download=1'}
                         >
-                            Download
+                            {t('common.download')}
                         </Button>
                         <Button
                             variant="outlined"
@@ -674,7 +722,7 @@ export default function LoanApprovalsPage() {
                             target="_blank"
                             rel="noopener noreferrer"
                         >
-                            Open in New Tab
+                            {t('common.openNewTab')}
                         </Button>
                         <IconButton size="small" onClick={() => setPreviewDoc(null)}>
                             <CloseIcon />
@@ -708,7 +756,7 @@ export default function LoanApprovalsPage() {
                                         setActionTab(1);
                                     }}
                                 >
-                                    Reject Application
+                                    {t('loanApprovals.tabReject').replace('❌ ', '')}
                                 </Button>
                                 <Button
                                     variant="contained"
@@ -720,11 +768,11 @@ export default function LoanApprovalsPage() {
                                         setActionTab(0);
                                     }}
                                 >
-                                    Approve Loan
+                                    {t('loanApprovals.approveAndDisburseBtn')}
                                 </Button>
                             </>
                         )}
-                        <Button variant="outlined" onClick={() => setPreviewDoc(null)}>Done Reading</Button>
+                        <Button variant="outlined" onClick={() => setPreviewDoc(null)}>{t('common.doneReading')}</Button>
                     </Stack>
                 </DialogActions>
             </Dialog>

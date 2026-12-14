@@ -35,9 +35,11 @@ import StatusBadge from '../../components/StatusBadge';
 import ReceiptModal from '../../components/ReceiptModal';
 import { useAuth } from '../../context/AuthContext';
 import api, { downloadCsv } from '../../api/client';
+import { useLanguage } from '../../context/LanguageContext';
 
 export default function TransactionsList() {
     const { user, isAdmin, isInstructor, loading: authLoading } = useAuth();
+    const { t } = useLanguage();
 
     const [transactions, setTransactions] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -172,10 +174,10 @@ export default function TransactionsList() {
             <Box display="flex" justifyContent="space-between" alignItems="center" mb={4}>
                 <Box>
                     <Typography variant="h4" fontWeight={800} gutterBottom>
-                        {isAdmin || isInstructor ? 'Central Transactions Ledger' : 'Transaction History'}
+                        {isAdmin || isInstructor ? t('transactions.centralLedger') : t('transactions.history')}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
-                        Comprehensive record of financial debits, credits, transfers, and fee settlements.
+                        {t('transactions.ledgerSubtitle')}
                     </Typography>
                 </Box>
                 <Stack direction="row" spacing={1.5}>
@@ -317,7 +319,7 @@ export default function TransactionsList() {
                                             {tx.to_account?.account_number || 'VAULT / EXTERNAL'}
                                         </TableCell>
                                         <TableCell align="right" sx={{ fontWeight: 800, color: 'primary.main', fontSize: '0.95rem' }}>
-                                            ${Number(tx.amount).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                            {Number(tx.amount).toLocaleString('en-US', { minimumFractionDigits: 2 })} FRW
                                         </TableCell>
                                         <TableCell>
                                             <StatusBadge status={tx.status} />
@@ -362,13 +364,13 @@ export default function TransactionsList() {
                     >
                         {accounts.map((acc) => (
                             <MenuItem key={acc.id} value={acc.id}>
-                                {acc.account_number} ({typeof acc.account_type === 'object' ? (acc.account_type?.name || acc.account_type?.code) : acc.account_type}) - ${acc.balance}
+                                {acc.account_number} ({typeof acc.account_type === 'object' ? (acc.account_type?.name || acc.account_type?.code) : acc.account_type}) - {acc.balance} FRW
                             </MenuItem>
                         ))}
                     </TextField>
                     <TextField
                         fullWidth
-                        label="Deposit Amount ($)"
+                        label="Deposit Amount (FRW)"
                         type="number"
                         value={modalAmount}
                         onChange={(e) => setModalAmount(e.target.value)}
@@ -407,13 +409,13 @@ export default function TransactionsList() {
                     >
                         {accounts.map((acc) => (
                             <MenuItem key={acc.id} value={acc.id}>
-                                {acc.account_number} ({typeof acc.account_type === 'object' ? (acc.account_type?.name || acc.account_type?.code) : acc.account_type}) - ${acc.balance}
+                                {acc.account_number} ({typeof acc.account_type === 'object' ? (acc.account_type?.name || acc.account_type?.code) : acc.account_type}) - {acc.balance} FRW
                             </MenuItem>
                         ))}
                     </TextField>
                     <TextField
                         fullWidth
-                        label="Withdrawal Amount ($)"
+                        label="Withdrawal Amount (FRW)"
                         type="number"
                         value={modalAmount}
                         onChange={(e) => setModalAmount(e.target.value)}

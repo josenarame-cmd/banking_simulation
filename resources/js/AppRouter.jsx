@@ -4,10 +4,13 @@ import { Box, CircularProgress } from '@mui/material';
 
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { CustomThemeProvider } from './context/ThemeContext';
+import { LanguageProvider } from './context/LanguageContext';
 
 import Layout from './components/Layout';
 import Login from './pages/auth/Login';
 import Register from './pages/auth/Register';
+import ForgotPassword from './pages/auth/ForgotPassword';
+import ResetPassword from './pages/auth/ResetPassword';
 import Profile from './pages/auth/Profile';
 
 import UserDashboard from './pages/dashboard/UserDashboard';
@@ -85,64 +88,68 @@ const RootRedirect = () => {
 export default function AppRouter() {
     return (
         <CustomThemeProvider>
-            <AuthProvider>
-                <BrowserRouter>
-                    <Routes>
-                        {/* Public Cinematic Landing Page & Auth */}
-                        <Route path="/" element={<LandingPage />} />
-                        <Route path="/landing" element={<LandingPage />} />
-                        <Route path="/login" element={<Login />} />
-                        <Route path="/register" element={<Register />} />
+            <LanguageProvider>
+                <AuthProvider>
+                    <BrowserRouter>
+                        <Routes>
+                            {/* Public Cinematic Landing Page & Auth */}
+                            <Route path="/" element={<LandingPage />} />
+                            <Route path="/landing" element={<LandingPage />} />
+                            <Route path="/login" element={<Login />} />
+                            <Route path="/register" element={<Register />} />
+                            <Route path="/forgot-password" element={<ForgotPassword />} />
+                            <Route path="/reset-password/:token" element={<ResetPassword />} />
 
-                        {/* Protected Routes for All Authenticated Users */}
-                        <Route element={<ProtectedRoute />}>
-                            <Route path="/portal" element={<RootRedirect />} />
-                            <Route path="/home" element={<RootRedirect />} />
-                            <Route path="/dashboard" element={<UserDashboard />} />
-                            <Route path="/profile" element={<Profile />} />
-                            <Route path="/accounts" element={<AccountsList />} />
-                            <Route path="/accounts/:id" element={<AccountDetails />} />
-                            <Route path="/transfers" element={<TransferPage />} />
-                            <Route path="/transactions" element={<TransactionsList />} />
-                            <Route path="/loans" element={<LoansPage />} />
-                            <Route path="/scheduled" element={<ScheduledTransfersPage />} />
-                            <Route path="/scheduled-transfers" element={<ScheduledTransfersPage />} />
-                            <Route path="/reports" element={<ReportsPage />} />
-                        </Route>
+                            {/* Protected Routes for All Authenticated Users */}
+                            <Route element={<ProtectedRoute />}>
+                                <Route path="/portal" element={<RootRedirect />} />
+                                <Route path="/home" element={<RootRedirect />} />
+                                <Route path="/dashboard" element={<UserDashboard />} />
+                                <Route path="/profile" element={<Profile />} />
+                                <Route path="/accounts" element={<AccountsList />} />
+                                <Route path="/accounts/:id" element={<AccountDetails />} />
+                                <Route path="/transfers" element={<TransferPage />} />
+                                <Route path="/transactions" element={<TransactionsList />} />
+                                <Route path="/loans" element={<LoansPage />} />
+                                <Route path="/scheduled" element={<ScheduledTransfersPage />} />
+                                <Route path="/scheduled-transfers" element={<ScheduledTransfersPage />} />
+                                <Route path="/reports" element={<ReportsPage />} />
+                            </Route>
 
-                        {/* Compliance Officer & Admin Protected Routes */}
-                        <Route element={<ProtectedRoute allowedRoles={['admin', 'officer']} />}>
-                            <Route path="/instructor/dashboard" element={<InstructorDashboard />} />
-                            <Route path="/approvals" element={<ApprovalsPage />} />
-                            <Route path="/loan-approvals" element={<LoanApprovalsPage />} />
-                            <Route path="/admin/loan-approvals" element={<LoanApprovalsPage />} />
-                            <Route path="/ledger" element={<LedgerPage />} />
-                            <Route path="/reconciliation" element={<ReconciliationPage />} />
-                            <Route path="/interest" element={<InterestManagementPage />} />
-                            <Route path="/fees" element={<FeesManagementPage />} />
-                            <Route path="/audit-logs" element={<AuditLogsPage />} />
-                            <Route path="/fraud-alerts" element={<FraudAlertsPage />} />
-                            <Route path="/security-alerts" element={<FraudAlertsPage />} />
-                        </Route>
+                            {/* Compliance Officer & Admin Protected Routes */}
+                            <Route element={<ProtectedRoute allowedRoles={['admin', 'officer']} />}>
+                                <Route path="/instructor/dashboard" element={<InstructorDashboard />} />
+                                <Route path="/approvals" element={<ApprovalsPage />} />
+                                <Route path="/loan-approvals" element={<LoanApprovalsPage />} />
+                                <Route path="/admin/loan-approvals" element={<LoanApprovalsPage />} />
+                                <Route path="/ledger" element={<LedgerPage />} />
+                                <Route path="/reconciliation" element={<ReconciliationPage />} />
+                                <Route path="/interest" element={<InterestManagementPage />} />
+                                <Route path="/fees" element={<FeesManagementPage />} />
+                                <Route path="/audit-logs" element={<AuditLogsPage />} />
+                                <Route path="/fraud-alerts" element={<FraudAlertsPage />} />
+                                <Route path="/security-alerts" element={<FraudAlertsPage />} />
+                            </Route>
 
-                        {/* Admin Exclusive Routes */}
-                        <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
-                            <Route path="/admin/dashboard" element={<AdminDashboard />} />
-                            <Route path="/users" element={<UsersPage />} />
-                            {/* Administration Section Aliases */}
-                            <Route path="/admin/accounts" element={<AccountsList />} />
-                            <Route path="/admin/users" element={<UsersPage />} />
-                            <Route path="/admin/interest" element={<InterestManagementPage />} />
-                            <Route path="/admin/fees" element={<FeesManagementPage />} />
-                            <Route path="/admin/audit-logs" element={<AuditLogsPage />} />
-                            <Route path="/admin/fraud-alerts" element={<FraudAlertsPage />} />
-                        </Route>
+                            {/* Admin Exclusive Routes */}
+                            <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
+                                <Route path="/admin/dashboard" element={<AdminDashboard />} />
+                                <Route path="/users" element={<UsersPage />} />
+                                {/* Administration Section Aliases */}
+                                <Route path="/admin/accounts" element={<AccountsList />} />
+                                <Route path="/admin/users" element={<UsersPage />} />
+                                <Route path="/admin/interest" element={<InterestManagementPage />} />
+                                <Route path="/admin/fees" element={<FeesManagementPage />} />
+                                <Route path="/admin/audit-logs" element={<AuditLogsPage />} />
+                                <Route path="/admin/fraud-alerts" element={<FraudAlertsPage />} />
+                            </Route>
 
-                        {/* Catch-all redirect */}
-                        <Route path="*" element={<Navigate to="/" replace />} />
-                    </Routes>
-                </BrowserRouter>
-            </AuthProvider>
+                            {/* Catch-all redirect */}
+                            <Route path="*" element={<Navigate to="/" replace />} />
+                        </Routes>
+                    </BrowserRouter>
+                </AuthProvider>
+            </LanguageProvider>
         </CustomThemeProvider>
     );
 }

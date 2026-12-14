@@ -166,7 +166,7 @@ class LoanController extends Controller
 
             return response()->json([
                 'status'  => 'success',
-                'message' => "Loan #{$loan->id} approved and \${$approvedLoan->principal_amount} disbursed successfully.",
+                'message' => "Loan #{$loan->id} approved and FRW {$approvedLoan->principal_amount} disbursed successfully.",
                 'loan'    => $approvedLoan,
             ]);
         } catch (Exception $e) {

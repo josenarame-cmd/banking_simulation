@@ -20,8 +20,10 @@ import {
 } from '@mui/material';
 
 import api from '../../api/client';
+import { useLanguage } from '../../context/LanguageContext';
 
 export default function AuditLogsPage() {
+    const { t, language } = useLanguage();
     const [logs, setLogs] = useState([]);
     const [loading, setLoading] = useState(true);
     const [action, setAction] = useState('');
@@ -65,10 +67,10 @@ export default function AuditLogsPage() {
         <Container maxWidth="xl" sx={{ py: 3 }}>
             <Box mb={4}>
                 <Typography variant="h4" fontWeight={800} gutterBottom>
-                    System Security & Audit Trail
+                    {t('audit.title')}
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
-                    Immutable event log capturing authentication attempts, financial ledger mutations, and administrative overrides.
+                    {t('audit.subtitle')}
                 </Typography>
             </Box>
 
@@ -77,7 +79,7 @@ export default function AuditLogsPage() {
                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
                     <TextField
                         size="small"
-                        label="Filter Action"
+                        label={t('audit.filterAction')}
                         value={action}
                         onChange={(e) => { setAction(e.target.value); setPage(1); }}
                         placeholder="e.g. TRANSFER, DEPOSIT, LOGIN"
@@ -85,7 +87,7 @@ export default function AuditLogsPage() {
                     />
                     <TextField
                         size="small"
-                        label="From Date"
+                        label={t('audit.fromDate')}
                         type="date"
                         value={fromDate}
                         onChange={(e) => { setFromDate(e.target.value); setPage(1); }}
@@ -93,7 +95,7 @@ export default function AuditLogsPage() {
                     />
                     <TextField
                         size="small"
-                        label="To Date"
+                        label={t('audit.toDate')}
                         type="date"
                         value={toDate}
                         onChange={(e) => { setToDate(e.target.value); setPage(1); }}
@@ -110,13 +112,13 @@ export default function AuditLogsPage() {
                     <Table>
                         <TableHead>
                             <TableRow>
-                                <TableCell>Log ID</TableCell>
-                                <TableCell>Action</TableCell>
-                                <TableCell>Actor</TableCell>
-                                <TableCell>Target Entity</TableCell>
-                                <TableCell>IP Address</TableCell>
-                                <TableCell>Description</TableCell>
-                                <TableCell>Timestamp</TableCell>
+                                <TableCell>{t('audit.logId')}</TableCell>
+                                <TableCell>{t('audit.action')}</TableCell>
+                                <TableCell>{t('audit.actor')}</TableCell>
+                                <TableCell>{t('audit.targetEntity')}</TableCell>
+                                <TableCell>{t('audit.ipAddress')}</TableCell>
+                                <TableCell>{t('audit.description')}</TableCell>
+                                <TableCell>{t('audit.timestamp')}</TableCell>
                             </TableRow>
                         </TableHead>
                         <TableBody>
@@ -129,7 +131,7 @@ export default function AuditLogsPage() {
                             ) : logs.length === 0 ? (
                                 <TableRow>
                                     <TableCell colSpan={7} align="center" sx={{ py: 4, color: 'text.secondary' }}>
-                                        No audit records found.
+                                        {t('audit.noRecords')}
                                     </TableCell>
                                 </TableRow>
                             ) : (
@@ -145,7 +147,7 @@ export default function AuditLogsPage() {
                                             />
                                         </TableCell>
                                         <TableCell sx={{ fontWeight: 600 }}>
-                                            {log.user?.name || 'System / Unauth'}
+                                            {log.user?.name || t('audit.systemUnauth')}
                                         </TableCell>
                                         <TableCell sx={{ fontSize: '0.82rem' }}>
                                             {log.entity_type ? `${log.entity_type} #${log.entity_id || ''}` : '—'}
@@ -157,7 +159,7 @@ export default function AuditLogsPage() {
                                             {log.description}
                                         </TableCell>
                                         <TableCell sx={{ fontSize: '0.8rem', color: 'text.secondary' }}>
-                                            {new Date(log.created_at).toLocaleString()}
+                                            {new Date(log.created_at).toLocaleString(language === 'rw' ? 'rw-RW' : language === 'fr' ? 'fr-FR' : 'en-US')}
                                         </TableCell>
                                     </TableRow>
                                 ))

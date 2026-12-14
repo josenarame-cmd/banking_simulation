@@ -10,12 +10,13 @@ use App\Models\UserProfile;
 use App\Services\AccountService;
 use App\Services\AuditLogService;
 use App\Services\NotificationService;
+use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
@@ -32,10 +33,9 @@ class AuthController extends Controller
             'address' => 'nullable|string|max:500',
             'date_of_birth' => 'nullable|date',
             'identification_number' => 'nullable|string|max:50',
-            'role' => ['sometimes', Rule::in(['customer', 'officer'])],
         ]);
 
-        $role = $validated['role'] ?? 'customer';
+        $role = 'customer';
 
         $user = User::create([
             'name' => $validated['name'],
@@ -55,7 +55,7 @@ class AuthController extends Controller
         ]);
 
         // Generate email verification code and notification
-        $code = strval(rand(100000, 999999));
+        $code = (string) random_int(100000, 999999);
         Cache::put("email_verification_code_{$user->id}", $code, now()->addMinutes(30));
 
         NotificationService::send(
@@ -65,11 +65,11 @@ class AuthController extends Controller
             'security'
         );
 
-        // Automatically open a default Checking Account with $1,000 simulated welcome bonus!
+        // Automatically open a default Checking Account with a FRW 1,000,000 simulated welcome bonus.
         $checkingType = AccountType::where('code', 'checking')->first();
         if ($checkingType && $role === 'customer') {
             try {
-                AccountService::createAccount($user, $checkingType->id, "{$user->name}'s Primary Checking", 1000.00);
+                AccountService::createAccount($user, $checkingType->id, "{$user->name}'s Primary Checking", 1000000.00);
             } catch (\Exception $e) {
                 // If deposit fails, account created with 0
                 AccountService::createAccount($user, $checkingType->id, "{$user->name}'s Primary Checking", 0.00);
@@ -91,7 +91,6 @@ class AuthController extends Controller
             'status' => 'success',
             'message' => 'Registration successful! Your welcome checking account has been established.',
             'token' => $token,
-            'verification_code' => $code,
             'user' => $user->load(['profile', 'accounts']),
         ], 201);
     }
@@ -109,7 +108,7 @@ class AuthController extends Controller
         $user = User::where('email', $request->email)->first();
         $ip = $request->ip() ?? '127.0.0.1';
 
-        if (!$user || !Hash::check($request->password, $user->password)) {
+        if (! $user || ! Hash::check($request->password, $user->password)) {
             LoginAttempt::create([
                 'user_id' => $user ? $user->id : null,
                 'email' => $request->email,
@@ -157,6 +156,63 @@ class AuthController extends Controller
             'message' => 'Logged in successfully.',
             'token' => $token,
             'user' => $user->load(['profile', 'accounts.accountType']),
+        ]);
+    }
+
+    /**
+     * Send a password reset link without revealing whether an email is registered.
+     */
+    public function sendPasswordResetLink(Request $request): JsonResponse
+    {
+        $request->validate(['email' => 'required|email']);
+
+        Password::sendResetLink($request->only('email'));
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'If an account exists for that email, password reset instructions have been sent.',
+        ]);
+    }
+
+    /**
+     * Reset a password using a valid, unexpired reset token.
+     */
+    public function resetPassword(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'token' => 'required|string',
+            'email' => 'required|email',
+            'password' => 'required|string|min:8|confirmed',
+        ]);
+
+        $status = Password::reset($validated, function (User $user, string $password): void {
+            $user->forceFill([
+                'password' => Hash::make($password),
+                'remember_token' => Str::random(60),
+            ])->save();
+            $user->tokens()->delete();
+
+            event(new PasswordReset($user));
+            AuditLogService::log(
+                'PASSWORD_RESET',
+                "User {$user->email} reset their account password.",
+                'User',
+                $user->id,
+                null,
+                $user->id
+            );
+        });
+
+        if ($status !== Password::PASSWORD_RESET) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'The password reset link is invalid or has expired. Request a new one.',
+            ], 422);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'Your password has been reset. You can now sign in.',
         ]);
     }
 
@@ -245,7 +301,7 @@ class AuthController extends Controller
 
         $user = $request->user();
 
-        if (!Hash::check($request->current_password, $user->password)) {
+        if (! Hash::check($request->current_password, $user->password)) {
             return response()->json(['message' => 'Current password does not match.'], 422);
         }
 
@@ -273,7 +329,7 @@ class AuthController extends Controller
         }
 
         // Generate 6-digit verification code
-        $code = strval(rand(100000, 999999));
+        $code = (string) random_int(100000, 999999);
         Cache::put("email_verification_code_{$user->id}", $code, now()->addMinutes(30));
 
         // Create in-app notification so user can see it in their notification bell
@@ -296,7 +352,6 @@ class AuthController extends Controller
         return response()->json([
             'status' => 'success',
             'message' => "Verification code sent to {$user->email}.",
-            'code' => $code,
             'expires_in_minutes' => 30,
         ]);
     }
@@ -322,8 +377,7 @@ class AuthController extends Controller
 
         $cachedCode = Cache::get("email_verification_code_{$user->id}");
 
-        // Accept the cached code or standard simulation master code '123456'
-        if ($validated['code'] !== $cachedCode && $validated['code'] !== '123456') {
+        if (! $cachedCode || $validated['code'] !== $cachedCode) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Invalid or expired verification code. Please request a new code.',
@@ -356,4 +410,3 @@ class AuthController extends Controller
         ]);
     }
 }
-

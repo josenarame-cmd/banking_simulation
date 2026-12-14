@@ -23,13 +23,13 @@
 
 ## 🏛 1. Executive Summary & Architecture
 
-ApexCore is a high-fidelity Core Banking Management Platform engineered to simulate real-world financial operations, regulatory oversight, and commercial banking functions without risking customer capital. The system is designed following strict institutional banking conventions, strict multi-currency portfolio segregation, double-entry general ledger accounting, cryptographically secured transaction pipelines, and dual-control compliance oversight.
+ApexCore is a training simulation for banking operations, approvals, and financial records. It uses FRW as its single simulation currency and does not connect to real banking systems or handle real customer funds.
 
 ### Architectural Highlights
 - **Decoupled Modern Stack**: Laravel 12 RESTful API backend serving an asynchronous React 18 Single Page Application (SPA) styled with Material-UI (MUI v6) and Recharts.
 - **Strict Double-Entry Bookkeeping**: Every financial transaction (deposits, withdrawals, transfers, fee deductions, loan disbursements, and interest payouts) creates matching debit and credit journal entries to guarantee an immutable, zero-drift general ledger.
-- **Dual-Control (4-Eyes) Approvals**: High-value transactions exceeding the configurable threshold ($10,000.00) are automatically quarantined for independent approval by a Compliance Officer or System Administrator before ledger posting.
-- **Cryptographic Idempotency**: State-changing operations (fund transfers, cash deposits, cash withdrawals) require unique `X-Idempotency-Key` headers to protect against network retries and duplicate deductions.
+- **Dual-Control Approvals**: Transfers above the configurable FRW 10,000,000 threshold are held for review before ledger posting.
+- **Idempotency**: The frontend sends `X-Idempotency-Key` headers for state-changing requests. Successful requests are replayed when the same key is supplied.
 - **Tokenized Session Security**: Stateful Sanctum Bearer tokens with active heartbeat tracking, idle timeout detection (30 minutes of inactivity), and cross-tab session termination.
 
 ```
@@ -71,10 +71,12 @@ The platform is pre-seeded with standardized banking accounts representing the t
 | Role Code | Official Bank Job Title | User Name | Login Email | Default Password | Primary Permissions |
 |---|---|---|---|---|---|
 | `admin` | **System Administrator** | **Jose Narame** | `josenarame@gmail.com` | `password123` | Full Core Banking administration, User management, Interest engine, Fee rules, System audit logs |
-| `officer` | **Compliance Officer** | **Cyprien Safari** | `safaricyprien@gmail.com` | `password123` | High-value approvals (> \$10,000), Double-entry ledger audit, Reconciliation, Security & fraud alerts |
+| `officer` | **Compliance Officer** | **Cyprien Safari** | `safaricyprien@gmail.com` | `password123` | High-value approvals (above FRW 10,000,000), Double-entry ledger audit, Reconciliation, Security & fraud alerts |
 | `customer` | **Banking Customer (Primary)** | **James Carter** | `james.carter@banking.com` | `password123` | Personal accounts, P2P transfers, loan servicing, recurring transfers, cash deposits/withdrawals |
 | `customer` | **Banking Customer (Peer)** | **Jane Smith** | `jane.smith@banking.com` | `password123` | Counterparty checking account (`CHK-10000002`) for P2P settlement testing |
 | `customer` | **Banking Customer (Corporate)** | **Robert Mugisha** | `robert.mugisha@banking.com` | `password123` | Commercial checking account (`CHK-10000003`) linked to quarantined transfers |
+
+> These credentials are for local classroom demonstrations only. Change or remove them before making the application accessible outside a trusted training environment.
 
 > **Quick Demo Launcher**: The [Landing Page](http://localhost/banking/public/) features clickable demo profile chips that sign you into any role with one click.
 
@@ -84,9 +86,9 @@ The platform is pre-seeded with standardized banking accounts representing the t
 
 | Account Number | Account Name | Account Type | Current Balance | Currency | Terms & Accrual Rules |
 |---|---|---|---|---|---|
-| `CHK-10000001` | **James Carter's Checking** | Checking | **\$12,500.00** | USD | \$5,000 daily withdrawal limit, routine P2P transfers, \$5.00/mo fee |
-| `SAV-20000001` | **James Carter's High Yield Savings** | Savings | **\$25,000.00** | USD | \$100 min balance, **4.50% APY** compounding periodic interest |
-| `FD-30000001` | **James Carter's 6-Month Term Deposit** | Fixed Deposit | **\$10,000.00** | USD | **8.00% APY**, 180-day lock period, restricted early withdrawal |
+| `CHK-10000001` | **James Carter's Checking** | Checking | **12,500,000 FRW** | FRW | 5,000,000 FRW daily withdrawal limit, 5,000 FRW monthly fee |
+| `SAV-20000001` | **James Carter's High Yield Savings** | Savings | **25,000,000 FRW** | FRW | 100,000 FRW minimum balance, 4.50% annual interest |
+| `FD-30000001` | **James Carter's 6-Month Term Deposit** | Fixed Deposit | **10,000,000 FRW** | FRW | 8.00% annual interest, 180-day lock period |
 
 ---
 
@@ -128,7 +130,7 @@ The platform is pre-seeded with standardized banking accounts representing the t
 ### 4.5 Peer-to-Peer (P2P) Fund Transfers
 - Real-time recipient account number lookup verifying account title and currency compatibility before initiation.
 - Atomic database transactions (`DB::transaction`) guaranteeing funds never disappear in transit.
-- **Threshold Quarantining**: Transfers exceeding **\$10,000.00** automatically switch status to `requires_approval` and quarantine funds until compliance sign-off.
+- **Threshold Quarantining**: Transfers above FRW 10,000,000 automatically switch status to `requires_approval` and wait for approval before ledger posting.
 
 ### 4.6 Dual-Control (4-Eyes) Approvals Workflow
 - Dedicated approval portal (`/approvals`) for Compliance Officers and System Administrators.
@@ -210,14 +212,18 @@ The system operates across **24 optimized relational database tables**:
 ## 📡 6. Complete API Endpoint Catalogue
 
 ### Authentication & Profile
-- `POST /api/register` — Register new customer account (with welcome checking account)
-- `POST /api/login` — Sign in and issue Sanctum Bearer token
+- `POST /api/register` — Register new customer account (with welcome checking account; rate limited)
+- `POST /api/login` — Sign in and issue Sanctum Bearer token (rate limited)
+- `POST /api/forgot-password` — Request a password reset link (rate limited; response does not reveal whether the email is registered)
+- `POST /api/reset-password` — Reset password using the emailed token
 - `POST /api/logout` — Revoke token and terminate session
 - `GET  /api/me` — Retrieve authenticated user profile with accounts
 - `POST /api/profile` — Update KYC details and upload avatar
 - `POST /api/change-password` — Change password with validation
-- `POST /api/email/send-verification` — Dispatch 6-digit OTP code
-- `POST /api/email/verify` — Confirm email verification code
+- `POST /api/email/send-verification` — Create an expiring 6-digit verification code in the in-app notification center (rate limited)
+- `POST /api/email/verify` — Confirm email verification code (rate limited)
+
+> Email verification uses simulated in-app code delivery in this training environment; configure a real mail transport before treating it as production email verification.
 
 ### Dashboards
 - `GET /api/dashboard/user` — Personal banking summary and metrics
@@ -351,8 +357,8 @@ npm run build
 
 - **Double-Entry Enforcement**: The `LedgerService` rejects any transaction where debits do not strictly equal credits.
 - **ACID Database Transactions**: Financial state mutations are wrapped in database transactions (`DB::transaction`) to prevent partial state updates.
-- **Cryptographic Idempotency**: State-changing endpoints require an `X-Idempotency-Key` header; duplicate requests return the cached original response without re-executing deductions.
-- **Dual-Control Quarantining**: Large transactions (> \$10,000) are placed on hold until an authorized Compliance Officer or Administrator approves them.
+- **Idempotency**: The React client attaches `X-Idempotency-Key` to state-changing requests. The API replays successful requests when a matching key is supplied; external API clients should also send a unique key.
+- **Dual-Control Quarantining**: Transfers above FRW 10,000,000 are placed on hold until an authorized Compliance Officer or Administrator approves them.
 - **Audit Trails**: Security audit trail tracking user IDs, actions, entity types, IP addresses, and timestamps.
 - **Sanctum Token Security**: Token expiration (120 minutes), background heartbeat checks, and inactivity timeout (30 minutes).
 

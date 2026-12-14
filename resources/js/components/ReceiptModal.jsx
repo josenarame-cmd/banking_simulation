@@ -42,7 +42,7 @@ export default function ReceiptModal({ open, onClose, transaction }) {
                             FINTECH CORE BANKING SIMULATION
                         </Typography>
                         <Typography variant="h4" fontWeight={800} color="primary" sx={{ my: 1 }}>
-                            ${Number(transaction.amount).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                            {Number(transaction.amount).toLocaleString('en-US', { minimumFractionDigits: 2 })} FRW
                         </Typography>
                         <Typography variant="body2" color="text.secondary">
                             Reference: <strong style={{ fontFamily: 'monospace' }}>{transaction.reference}</strong>

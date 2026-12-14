@@ -64,7 +64,7 @@ export default function InterestManagementPage() {
     }, [period]);
 
     const handleProcessBatch = async () => {
-        if (!window.confirm(`Credit interest of $${preview?.total_interest_to_credit} to ${preview?.total_accounts} eligible accounts for period ${period}?`)) {
+        if (!window.confirm(`Credit interest of FRW ${preview?.total_interest_to_credit} to ${preview?.total_accounts} eligible accounts for period ${period}?`)) {
             return;
         }
 
@@ -134,7 +134,7 @@ export default function InterestManagementPage() {
                             Calculation Batch Preview for {period}
                         </Typography>
                         <Typography variant="body2" color="text.secondary">
-                            Total Accrued Interest to Credit: <strong>${preview?.total_interest_to_credit || 0}</strong> across {preview?.total_accounts || 0} savings & term deposit accounts.
+                            Total Accrued Interest to Credit: <strong>{preview?.total_interest_to_credit || 0} FRW</strong> across {preview?.total_accounts || 0} savings & term deposit accounts.
                         </Typography>
                     </Box>
                     {isAdmin && (
@@ -173,10 +173,10 @@ export default function InterestManagementPage() {
                                     <TableCell sx={{ fontFamily: 'monospace', fontWeight: 600 }}>{item.account_number}</TableCell>
                                     <TableCell>{item.account_name}</TableCell>
                                     <TableCell sx={{ textTransform: 'capitalize' }}>{item.account_type?.replace(/_/g, ' ')}</TableCell>
-                                    <TableCell align="right">${Number(item.balance).toLocaleString()}</TableCell>
+                                    <TableCell align="right">{Number(item.balance).toLocaleString()} FRW</TableCell>
                                     <TableCell align="center">{item.interest_rate}%</TableCell>
                                     <TableCell align="right" sx={{ fontWeight: 800, color: 'success.main' }}>
-                                        +${item.calculated_interest}
+                                        +{item.calculated_interest} FRW
                                     </TableCell>
                                     <TableCell align="center">
                                         {item.already_processed ? (
@@ -221,10 +221,10 @@ export default function InterestManagementPage() {
                                 <TableRow key={h.id}>
                                     <TableCell sx={{ fontFamily: 'monospace' }}>{h.account?.account_number}</TableCell>
                                     <TableCell sx={{ fontWeight: 600 }}>{h.calculation_period}</TableCell>
-                                    <TableCell align="right">${h.principal_balance}</TableCell>
+                                    <TableCell align="right">{h.principal_balance} FRW</TableCell>
                                     <TableCell align="center">{h.interest_rate}%</TableCell>
                                     <TableCell align="right" sx={{ color: 'success.main', fontWeight: 800 }}>
-                                        +${h.interest_amount}
+                                        +{h.interest_amount} FRW
                                     </TableCell>
                                     <TableCell sx={{ fontFamily: 'monospace' }}>{h.transaction?.reference || '—'}</TableCell>
                                     <TableCell sx={{ fontSize: '0.82rem' }}>{new Date(h.processed_at).toLocaleString()}</TableCell>

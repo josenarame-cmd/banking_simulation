@@ -13,9 +13,11 @@ import {
 } from '@mui/material';
 import AccountBalanceIcon from '@mui/icons-material/AccountBalance';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 
 export default function Login() {
     const { login, sessionExpired } = useAuth();
+    const { t } = useLanguage();
     const navigate = useNavigate();
 
     const [email, setEmail] = useState('');
@@ -38,7 +40,7 @@ export default function Login() {
                 navigate('/dashboard');
             }
         } catch (err) {
-            setError(err.response?.data?.message || 'Failed to login. Please check credentials.');
+            setError(err.response?.data?.message || t('auth.loginFailed'));
         } finally {
             setLoading(false);
         }
@@ -62,16 +64,16 @@ export default function Login() {
                             <AccountBalanceIcon sx={{ fontSize: 36 }} />
                         </Box>
                         <Typography variant="h5" fontWeight={800}>
-                            ApexCore Online Banking
+                            {t('auth.signInTitle')}
                         </Typography>
                         <Typography variant="body2" color="text.secondary">
-                            Sign in to access your digital banking portal
+                            {t('auth.signInDescription')}
                         </Typography>
                     </Box>
 
                     {sessionExpired && (
                         <Alert severity="warning" sx={{ mb: 2 }}>
-                            Your session has expired due to inactivity. Please sign in again to continue.
+                            {t('auth.sessionExpired')}
                         </Alert>
                     )}
 
@@ -84,7 +86,7 @@ export default function Login() {
                     <form onSubmit={handleSubmit}>
                         <TextField
                             fullWidth
-                            label="Email Address"
+                            label={t('auth.emailAddress')}
                             type="email"
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
@@ -94,13 +96,18 @@ export default function Login() {
                         />
                         <TextField
                             fullWidth
-                            label="Password"
+                            label={t('auth.password')}
                             type="password"
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
                             margin="normal"
                             required
                         />
+                        <Box textAlign="right" mt={1}>
+                            <RouterLink to="/forgot-password" style={{ color: '#0284c7', fontWeight: 600, textDecoration: 'none' }}>
+                                {t('auth.forgotPassword')}
+                            </RouterLink>
+                        </Box>
                         <Button
                             type="submit"
                             fullWidth
@@ -109,15 +116,15 @@ export default function Login() {
                             disabled={loading}
                             sx={{ mt: 3, mb: 2, py: 1.3, fontWeight: 700 }}
                         >
-                            {loading ? <CircularProgress size={24} color="inherit" /> : 'Sign In'}
+                            {loading ? <CircularProgress size={24} color="inherit" /> : t('auth.signIn')}
                         </Button>
                     </form>
 
                     <Box textAlign="center" mt={2}>
                         <Typography variant="body2" color="text.secondary">
-                            Don't have an account?{' '}
+                            {t('auth.noAccount')}{' '}
                             <RouterLink to="/register" style={{ color: '#0284c7', fontWeight: 600, textDecoration: 'none' }}>
-                                Register for Free
+                                {t('auth.register')}
                             </RouterLink>
                         </Typography>
                     </Box>

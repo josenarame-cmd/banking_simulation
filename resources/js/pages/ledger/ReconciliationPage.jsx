@@ -128,7 +128,7 @@ export default function ReconciliationPage() {
                                         UNBALANCED LEDGER DISCREPANCY DETECTED
                                     </Typography>
                                     <Typography variant="body1" sx={{ opacity: 0.9, mt: 1 }}>
-                                        Discrepancy of ${reconcile.difference}. Unbalanced transactions found: {reconcile.unbalanced_transaction_ids?.join(', ')}
+                                        Discrepancy of {reconcile.difference} FRW. Unbalanced transactions found: {reconcile.unbalanced_transaction_ids?.join(', ')}
                                     </Typography>
                                 </>
                             )}
@@ -142,7 +142,7 @@ export default function ReconciliationPage() {
                                 Cumulative Debits
                             </Typography>
                             <Typography variant="h3" fontWeight={800} color="error.main" sx={{ my: 1 }}>
-                                ${Number(reconcile.total_debits).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                {Number(reconcile.total_debits).toLocaleString('en-US', { minimumFractionDigits: 2 })} FRW
                             </Typography>
                             <Typography variant="caption" color="text.secondary">
                                 Across {reconcile.total_entries} ledger postings
@@ -156,7 +156,7 @@ export default function ReconciliationPage() {
                                 Cumulative Credits
                             </Typography>
                             <Typography variant="h3" fontWeight={800} color="success.main" sx={{ my: 1 }}>
-                                ${Number(reconcile.total_credits).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                {Number(reconcile.total_credits).toLocaleString('en-US', { minimumFractionDigits: 2 })} FRW
                             </Typography>
                             <Typography variant="caption" color="text.secondary">
                                 Across {reconcile.total_entries} ledger postings
@@ -170,7 +170,7 @@ export default function ReconciliationPage() {
                                 Variance / Difference
                             </Typography>
                             <Typography variant="h3" fontWeight={800} color={reconcile.difference === 0 ? 'text.primary' : 'error.main'} sx={{ my: 1 }}>
-                                ${Number(reconcile.difference).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                {Number(reconcile.difference).toLocaleString('en-US', { minimumFractionDigits: 2 })} FRW
                             </Typography>
                             <Typography variant="caption" color="text.secondary">
                                 Verified: {new Date(reconcile.reconciled_at).toLocaleString()}

@@ -143,7 +143,7 @@ class TransactionController extends Controller
 
             return response()->json([
                 'status' => 'success',
-                'message' => "Deposit of \${$request->amount} successfully processed.",
+                'message' => "Deposit of FRW {$request->amount} successfully processed.",
                 'transaction' => $tx->load(['toAccount', 'ledgerEntries']),
             ], 201);
         } catch (Exception $e) {
@@ -179,7 +179,7 @@ class TransactionController extends Controller
 
             return response()->json([
                 'status' => 'success',
-                'message' => "Withdrawal of \${$request->amount} completed successfully.",
+                'message' => "Withdrawal of FRW {$request->amount} completed successfully.",
                 'transaction' => $tx->load(['fromAccount', 'ledgerEntries']),
             ]);
         } catch (Exception $e) {

@@ -24,6 +24,7 @@ class Loan extends Model
         'status',
         'requested_at',
         'approved_at',
+        'rejected_at',
         'approved_by',
         'rejection_reason',
     ];
@@ -37,6 +38,7 @@ class Loan extends Model
         'term_months' => 'integer',
         'requested_at' => 'datetime',
         'approved_at' => 'datetime',
+        'rejected_at' => 'datetime',
     ];
 
     public function user()

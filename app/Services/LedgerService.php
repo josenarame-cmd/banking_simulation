@@ -2,11 +2,9 @@
 
 namespace App\Services;
 
-use App\Models\BankAccount;
 use App\Models\LedgerEntry;
 use App\Models\Transaction;
 use Exception;
-use Illuminate\Support\Facades\DB;
 
 class LedgerService
 {
@@ -54,7 +52,7 @@ class LedgerService
             ->selectRaw('SUM(debit) as total_debit, SUM(credit) as total_credit')
             ->first();
 
-        if (!$totals) {
+        if (! $totals) {
             return false;
         }
 
@@ -87,8 +85,16 @@ class LedgerService
         $difference = round(abs($totalDebits - $totalCredits), 2);
         $isBalanced = $difference == 0.00;
 
-        // Find any unbalanced transactions individually
-        $unbalancedTxIds = LedgerEntry::groupBy('transaction_id')
+        // Check transaction balance within the same reconciliation period.
+        $unbalancedQuery = LedgerEntry::query();
+        if ($startDate) {
+            $unbalancedQuery->whereDate('created_at', '>=', $startDate);
+        }
+        if ($endDate) {
+            $unbalancedQuery->whereDate('created_at', '<=', $endDate);
+        }
+
+        $unbalancedTxIds = $unbalancedQuery->groupBy('transaction_id')
             ->selectRaw('transaction_id, ROUND(SUM(debit), 2) as debits, ROUND(SUM(credit), 2) as credits')
             ->havingRaw('ROUND(SUM(debit), 2) != ROUND(SUM(credit), 2)')
             ->pluck('transaction_id')
@@ -106,4 +112,3 @@ class LedgerService
         ];
     }
 }
-

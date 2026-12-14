@@ -48,11 +48,13 @@ import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import StatCard from '../../components/StatCard';
 import StatusBadge from '../../components/StatusBadge';
 import api from '../../api/client';
+import { useLanguage } from '../../context/LanguageContext';
 
 const COLORS = ['#0f4c81', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899'];
 
 export default function AdminDashboard() {
     const navigate = useNavigate();
+    const { formatCurrency, t } = useLanguage();
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
 
@@ -106,18 +108,18 @@ export default function AdminDashboard() {
             <Box display="flex" justifyContent="space-between" alignItems="center" mb={4}>
                 <Box>
                     <Typography variant="h4" fontWeight={800} gutterBottom>
-                        Executive Administrator Command Center
+                        {t('dashboard.title')}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
-                        Real-time core banking simulation statistics, ledger analytics, and risk controls.
+                        {t('dashboard.subtitle')}
                     </Typography>
                 </Box>
                 <Box display="flex" gap={1.5}>
                     <Button variant="outlined" onClick={() => navigate('/reconciliation')}>
-                        Verify Ledger Integrity
+                        {t('dashboard.verifyLedger')}
                     </Button>
                     <Button variant="contained" onClick={() => navigate('/reports')}>
-                        Export Financial CSVs
+                        {t('dashboard.exportCSVs')}
                     </Button>
                 </Box>
             </Box>
@@ -126,8 +128,8 @@ export default function AdminDashboard() {
             <Grid container spacing={3} mb={4}>
                 <Grid item xs={12} sm={6} md={3}>
                     <StatCard
-                        title="Total System Balances"
-                        value={`$${Number(m.total_balances || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}`}
+                        title={t('dashboard.totalSystemBalances')}
+                        value={formatCurrency(m.total_balances || 0)}
                         icon={<AccountBalanceIcon />}
                         color="primary"
                         subtitle={`${m.total_accounts} accounts registered`}
@@ -136,7 +138,7 @@ export default function AdminDashboard() {
                 <Grid item xs={12} sm={6} md={3}>
                     <StatCard
                         title="Interbank Volume"
-                        value={`$${Number(m.total_transfers || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}`}
+                        value={formatCurrency(m.total_transfers || 0)}
                         icon={<SwapHorizIcon />}
                         color="secondary"
                         subtitle="Completed transfers"
@@ -148,7 +150,7 @@ export default function AdminDashboard() {
                         value={m.pending_approvals || 0}
                         icon={<HowToVoteIcon />}
                         color="warning"
-                        subtitle="High-value txs > $10,000"
+                        subtitle={`High-value txs > 10,000,000 FRW`}
                     />
                 </Grid>
                 <Grid item xs={12} sm={6} md={3}>
@@ -168,7 +170,7 @@ export default function AdminDashboard() {
                     <Paper variant="outlined" sx={{ p: 2, textAlign: 'center', borderRadius: 2 }}>
                         <Typography variant="caption" color="text.secondary">Total Deposits</Typography>
                         <Typography variant="h6" fontWeight={700} color="success.main">
-                            ${Number(m.total_deposits || 0).toLocaleString()}
+                            {formatCurrency(m.total_deposits || 0)}
                         </Typography>
                     </Paper>
                 </Grid>
@@ -176,7 +178,7 @@ export default function AdminDashboard() {
                     <Paper variant="outlined" sx={{ p: 2, textAlign: 'center', borderRadius: 2 }}>
                         <Typography variant="caption" color="text.secondary">Total Withdrawals</Typography>
                         <Typography variant="h6" fontWeight={700} color="error.main">
-                            ${Number(m.total_withdrawals || 0).toLocaleString()}
+                            {formatCurrency(m.total_withdrawals || 0)}
                         </Typography>
                     </Paper>
                 </Grid>
@@ -184,7 +186,7 @@ export default function AdminDashboard() {
                     <Paper variant="outlined" sx={{ p: 2, textAlign: 'center', borderRadius: 2 }}>
                         <Typography variant="caption" color="text.secondary">Interest Credited</Typography>
                         <Typography variant="h6" fontWeight={700} color="info.main">
-                            ${Number(m.total_interest_credited || 0).toLocaleString()}
+                            {formatCurrency(m.total_interest_credited || 0)}
                         </Typography>
                     </Paper>
                 </Grid>
@@ -192,7 +194,7 @@ export default function AdminDashboard() {
                     <Paper variant="outlined" sx={{ p: 2, textAlign: 'center', borderRadius: 2 }}>
                         <Typography variant="caption" color="text.secondary">Fees Collected</Typography>
                         <Typography variant="h6" fontWeight={700} color="primary.main">
-                            ${Number(m.total_fees_collected || 0).toLocaleString()}
+                            {formatCurrency(m.total_fees_collected || 0)}
                         </Typography>
                     </Paper>
                 </Grid>
@@ -208,7 +210,7 @@ export default function AdminDashboard() {
                     <Paper variant="outlined" sx={{ p: 2, textAlign: 'center', borderRadius: 2 }}>
                         <Typography variant="caption" color="text.secondary">Outstanding Loans</Typography>
                         <Typography variant="h6" fontWeight={700} color="warning.main">
-                            ${Number(m.outstanding_loan_balance || 0).toLocaleString()}
+                            {formatCurrency(m.outstanding_loan_balance || 0)}
                         </Typography>
                     </Paper>
                 </Grid>
@@ -228,7 +230,7 @@ export default function AdminDashboard() {
                                     <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
                                     <XAxis dataKey="date" />
                                     <YAxis />
-                                    <Tooltip formatter={(value) => `$${Number(value).toLocaleString()}`} />
+                                    <Tooltip formatter={(value) => `${Number(value).toLocaleString()} FRW`} />
                                     <Legend />
                                     <Bar dataKey="inflow" name="Inflow (Deposits)" fill="#10b981" radius={[4, 4, 0, 0]} />
                                     <Bar dataKey="outflow" name="Outflow (Withdrawals)" fill="#ef4444" radius={[4, 4, 0, 0]} />
@@ -260,7 +262,7 @@ export default function AdminDashboard() {
                                             <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
                                         ))}
                                     </Pie>
-                                    <Tooltip formatter={(value) => `$${Number(value).toLocaleString()}`} />
+                                    <Tooltip formatter={(value) => `${Number(value).toLocaleString()} FRW`} />
                                 </PieChart>
                             </ResponsiveContainer>
                         </Box>
@@ -275,7 +277,7 @@ export default function AdminDashboard() {
                     <Card sx={{ p: 3, borderRadius: 3 }}>
                         <Box display="flex" justifyContent="space-between" alignItems="center" mb={2}>
                             <Typography variant="h6" fontWeight={700}>
-                                High-Value Approvals Required (&gt; $10,000)
+                                High-Value Approvals Required (&gt; FRW 10,000,000)
                             </Typography>
                             <Button size="small" onClick={() => navigate('/approvals')}>
                                 View All ({m.pending_approvals})
@@ -306,7 +308,7 @@ export default function AdminDashboard() {
                                                     {app.transaction?.reference}
                                                 </TableCell>
                                                 <TableCell sx={{ fontWeight: 800, color: 'primary.main' }}>
-                                                    ${Number(app.transaction?.amount).toLocaleString()}
+                                                    {formatCurrency(app.transaction?.amount)}
                                                 </TableCell>
                                                 <TableCell>{app.transaction?.from_account?.account_number}</TableCell>
                                                 <TableCell>{app.transaction?.to_account?.account_number}</TableCell>
@@ -362,7 +364,7 @@ export default function AdminDashboard() {
                                                 <Chip label={u.tx_count} size="small" />
                                             </TableCell>
                                             <TableCell align="right" fontWeight={700}>
-                                                ${Number(u.total_volume).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                                {formatCurrency(u.total_volume)}
                                             </TableCell>
                                         </TableRow>
                                     ))}

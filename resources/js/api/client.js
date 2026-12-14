@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { translateText } from '../context/LanguageContext';
 
 // Base API URL handles both dev server and XAMPP subfolder deployment
 const getBaseURL = () => {
@@ -40,8 +41,42 @@ api.interceptors.request.use((config) => {
 let isRedirecting = false;
 
 api.interceptors.response.use(
-    (response) => response,
+    (response) => {
+        if (response.data) {
+            const language = localStorage.getItem('banking_language') || 'en';
+            const translateFields = (value) => {
+                if (typeof value === 'string') return translateText(value, language);
+                if (Array.isArray(value)) return value.map(translateFields);
+                if (value && typeof value === 'object') {
+                    Object.keys(value).forEach((key) => {
+                        if (['message', 'title', 'description', 'reason', 'notes'].includes(key)) {
+                            value[key] = translateFields(value[key]);
+                        }
+                    });
+                }
+                return value;
+            };
+            translateFields(response.data);
+        }
+        return response;
+    },
     (error) => {
+        if (error.response?.data) {
+            const language = localStorage.getItem('banking_language') || 'en';
+            const translateFields = (value) => {
+                if (typeof value === 'string') return translateText(value, language);
+                if (Array && Array.isArray(value)) return value.map(translateFields);
+                if (value && typeof value === 'object') {
+                    Object.keys(value).forEach((key) => {
+                        if (['message', 'title', 'description', 'reason', 'notes'].includes(key)) {
+                            value[key] = translateFields(value[key]);
+                        }
+                    });
+                }
+                return value;
+            };
+            translateFields(error.response.data);
+        }
         if (error.response && error.response.status === 401) {
             // Clear stored credentials on any 401
             localStorage.removeItem('banking_token');

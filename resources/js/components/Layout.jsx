@@ -52,6 +52,8 @@ import AssignmentTurnedInIcon from '@mui/icons-material/AssignmentTurnedIn';
 
 import { useAuth } from '../context/AuthContext';
 import { useColorMode } from '../context/ThemeContext';
+import { useLanguage } from '../context/LanguageContext';
+import LanguageSelector from './LanguageSelector';
 import api from '../api/client';
 
 const DRAWER_WIDTH = 260;
@@ -62,6 +64,7 @@ export default function Layout() {
     const [mobileOpen, setMobileOpen] = useState(false);
     const { user, logout, isAdmin, isInstructor, unreadNotifications, setUnreadNotifications } = useAuth();
     const { mode, toggleColorMode } = useColorMode();
+    const { t } = useLanguage();
     const navigate = useNavigate();
     const location = useLocation();
 
@@ -75,10 +78,12 @@ export default function Layout() {
     const [notificationsList, setNotificationsList] = useState([]);
     const [toast, setToast] = useState({ open: false, title: '', message: '', type: 'info' });
 
-    // Background Real-Time Notification Poller (runs every 7 seconds)
+    // Poll again only after the previous notification request has completed.
     useEffect(() => {
         if (!user) return;
         let lastCount = unreadNotifications;
+        let active = true;
+        let timeoutId;
 
         const pollNotifications = async () => {
             try {
@@ -101,13 +106,17 @@ export default function Layout() {
                 lastCount = count;
                 setUnreadNotifications(count);
             } catch (err) {
-                // background poll failed silently
+                console.error('Failed to refresh notifications:', err);
+            } finally {
+                if (active) timeoutId = setTimeout(pollNotifications, 30000);
             }
         };
 
-        pollNotifications();
-        const intervalId = setInterval(pollNotifications, 7000);
-        return () => clearInterval(intervalId);
+        void pollNotifications();
+        return () => {
+            active = false;
+            clearTimeout(timeoutId);
+        };
     }, [user]);
     const handleNotifOpen = async (e) => {
         setNotifAnchor(e.currentTarget);
@@ -144,40 +153,40 @@ export default function Layout() {
     // Navigation Menu Structure based on Roles
     const navSections = [
         {
-            title: 'Personal Banking',
+            title: t('nav.personalBanking', 'Personal Banking'),
             roles: ['customer', 'admin', 'officer'],
             items: [
-                { text: 'My Dashboard', path: '/dashboard', icon: <DashboardIcon /> },
-                { text: 'My Accounts', path: '/accounts', icon: <AccountBalanceIcon /> },
-                { text: 'Send Transfer', path: '/transfers', icon: <SwapHorizIcon /> },
-                { text: 'Transactions', path: '/transactions', icon: <ReceiptLongIcon /> },
-                { text: 'Simulated Loans', path: '/loans', icon: <MonetizationOnIcon /> },
-                { text: 'Scheduled Transfers', path: '/scheduled', icon: <ScheduleIcon /> },
+                { text: t('nav.dashboard', 'My Dashboard'), path: '/dashboard', icon: <DashboardIcon /> },
+                { text: t('nav.accounts', 'My Accounts'), path: '/accounts', icon: <AccountBalanceIcon /> },
+                { text: t('nav.transfers', 'Send Transfer'), path: '/transfers', icon: <SwapHorizIcon /> },
+                { text: t('nav.transactions', 'Transactions'), path: '/transactions', icon: <ReceiptLongIcon /> },
+                { text: t('nav.loans', 'Simulated Loans'), path: '/loans', icon: <MonetizationOnIcon /> },
+                { text: t('nav.scheduled', 'Scheduled Transfers'), path: '/scheduled', icon: <ScheduleIcon /> },
             ]
         },
         {
-            title: 'Control & Oversight',
+            title: t('nav.controlOversight', 'Control & Oversight'),
             roles: ['admin', 'officer'],
             items: [
-                ...(isAdmin ? [{ text: 'Admin Overview', path: '/admin/dashboard', icon: <DashboardIcon /> }] : []),
-                ...(isInstructor ? [{ text: 'Officer Lab', path: '/instructor/dashboard', icon: <DashboardIcon /> }] : []),
-                { text: 'Transfer Approvals', path: '/approvals', icon: <HowToVoteIcon /> },
-                { text: 'Loan Review & Approvals', path: '/loan-approvals', icon: <AssignmentTurnedInIcon /> },
-                { text: 'Double-Entry Ledger', path: '/ledger', icon: <MenuBookIcon /> },
-                { text: 'Ledger Reconciliation', path: '/reconciliation', icon: <FactCheckIcon /> },
-                { text: 'Security & Fraud Alerts', path: '/security-alerts', icon: <SecurityIcon /> },
-                { text: 'System Reports', path: '/reports', icon: <AssessmentIcon /> },
+                ...(isAdmin ? [{ text: t('nav.adminOverview', 'Admin Overview'), path: '/admin/dashboard', icon: <DashboardIcon /> }] : []),
+                ...(isInstructor ? [{ text: t('nav.officerLab', 'Officer Lab'), path: '/instructor/dashboard', icon: <DashboardIcon /> }] : []),
+                { text: t('nav.transferApprovals', 'Transfer Approvals'), path: '/approvals', icon: <HowToVoteIcon /> },
+                { text: t('nav.loanApprovals', 'Loan Review & Approvals'), path: '/loan-approvals', icon: <AssignmentTurnedInIcon /> },
+                { text: t('nav.ledger', 'Double-Entry Ledger'), path: '/ledger', icon: <MenuBookIcon /> },
+                { text: t('nav.reconciliation', 'Ledger Reconciliation'), path: '/reconciliation', icon: <FactCheckIcon /> },
+                { text: t('nav.securityAlerts', 'Security & Fraud Alerts'), path: '/security-alerts', icon: <SecurityIcon /> },
+                { text: t('nav.reports', 'System Reports'), path: '/reports', icon: <AssessmentIcon /> },
             ]
         },
         {
-            title: 'Administration',
+            title: t('nav.administration', 'Administration'),
             roles: ['admin'],
             items: [
-                { text: 'All Bank Accounts', path: '/admin/accounts', icon: <AccountBalanceIcon /> },
-                { text: 'User Management', path: '/admin/users', icon: <PeopleIcon /> },
-                { text: 'Interest Calculations', path: '/admin/interest', icon: <PercentIcon /> },
-                { text: 'Banking Fee Rules', path: '/admin/fees', icon: <PriceCheckIcon /> },
-                { text: 'System Audit Logs', path: '/admin/audit-logs', icon: <SecurityIcon /> },
+                { text: t('nav.allAccounts', 'All Bank Accounts'), path: '/admin/accounts', icon: <AccountBalanceIcon /> },
+                { text: t('nav.userManagement', 'User Management'), path: '/admin/users', icon: <PeopleIcon /> },
+                { text: t('nav.interest', 'Interest Calculations'), path: '/admin/interest', icon: <PercentIcon /> },
+                { text: t('nav.fees', 'Banking Fee Rules'), path: '/admin/fees', icon: <PriceCheckIcon /> },
+                { text: t('nav.auditLogs', 'System Audit Logs'), path: '/admin/audit-logs', icon: <SecurityIcon /> },
             ]
         }
     ];
@@ -332,6 +341,11 @@ export default function Layout() {
                         <Typography variant="caption" fontWeight={700} color="success.main" letterSpacing={0.5}>
                             SETTLEMENT NETWORK ONLINE
                         </Typography>
+                    </Box>
+
+                    {/* Language Switcher */}
+                    <Box sx={{ mr: 1 }}>
+                        <LanguageSelector />
                     </Box>
 
                     {/* Dark / Light Mode Toggle */}

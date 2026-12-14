@@ -29,8 +29,10 @@ Route::get('/health', function () {
 });
 
 // Public Authentication
-Route::post('/register', [AuthController::class, 'register']);
-Route::post('/login', [AuthController::class, 'login']);
+Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:5,1');
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
+Route::post('/forgot-password', [AuthController::class, 'sendPasswordResetLink'])->middleware('throttle:5,1');
+Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:10,1');
 
 // Public Account Types (for registration preview)
 Route::get('/account-types', [AccountTypeController::class, 'index']);
@@ -45,8 +47,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
     Route::post('/profile', [AuthController::class, 'updateProfile']);
     Route::post('/change-password', [AuthController::class, 'changePassword']);
-    Route::post('/email/send-verification', [AuthController::class, 'sendVerificationEmail']);
-    Route::post('/email/verify', [AuthController::class, 'verifyEmail']);
+    Route::post('/email/send-verification', [AuthController::class, 'sendVerificationEmail'])->middleware('throttle:3,1');
+    Route::post('/email/verify', [AuthController::class, 'verifyEmail'])->middleware('throttle:5,1');
 
     // Dashboards
     Route::get('/dashboard/user', [DashboardController::class, 'user']);

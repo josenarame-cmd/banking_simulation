@@ -1,13 +1,17 @@
 import React from 'react';
 import { Chip } from '@mui/material';
+import { useLanguage } from '../context/LanguageContext';
 
 export default function StatusBadge({ status }) {
+    const { t } = useLanguage();
     if (!status) return null;
 
     const s = String(status).toLowerCase();
 
     let color = 'default';
-    let label = status.replace(/_/g, ' ').toUpperCase();
+    const rawLabel = status.replace(/_/g, ' ').toUpperCase();
+    const statusKey = s.replace(/_/g, '');
+    let label = t(`status.${statusKey}`, rawLabel);
 
     switch (s) {
         case 'active':

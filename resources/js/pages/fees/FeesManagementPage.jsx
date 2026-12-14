@@ -160,7 +160,7 @@ export default function FeesManagementPage() {
                                 Code: {type.code}
                             </Typography>
                             <Typography variant="h4" fontWeight={800} color="primary" sx={{ my: 1.5 }}>
-                                ${Number(type.amount).toFixed(2)}
+                                {Number(type.amount).toFixed(2)} FRW
                             </Typography>
                             <Typography variant="body2" color="text.secondary">
                                 Method: <strong>{type.calculation_method}</strong> | Applies to: <strong>{type.applicable_account_type}</strong>
@@ -202,7 +202,7 @@ export default function FeesManagementPage() {
                                     <TableCell>{f.account?.user?.name || '—'}</TableCell>
                                     <TableCell>{f.fee_type}</TableCell>
                                     <TableCell align="right" sx={{ color: 'error.main', fontWeight: 800 }}>
-                                        -${Number(f.amount).toFixed(2)}
+                                        -{Number(f.amount).toFixed(2)} FRW
                                     </TableCell>
                                     <TableCell sx={{ fontFamily: 'monospace' }}>{f.transaction?.reference || '—'}</TableCell>
                                     <TableCell sx={{ fontSize: '0.82rem' }}>{new Date(f.applied_at).toLocaleString()}</TableCell>
@@ -229,7 +229,7 @@ export default function FeesManagementPage() {
                         >
                             {accounts.map((a) => (
                                 <MenuItem key={a.id} value={a.id}>
-                                    {a.account_number} ({a.user?.name}) — ${a.balance}
+                                    {a.account_number} ({a.user?.name}) — {a.balance} FRW
                                 </MenuItem>
                             ))}
                         </TextField>
@@ -245,7 +245,7 @@ export default function FeesManagementPage() {
                         >
                             {types.map((t) => (
                                 <MenuItem key={t.id} value={t.id}>
-                                    {t.name} (${t.amount})
+                                    {t.name} ({t.amount} FRW)
                                 </MenuItem>
                             ))}
                         </TextField>

@@ -38,9 +38,11 @@ import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import StatusBadge from '../../components/StatusBadge';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../api/client';
+import { useLanguage } from '../../context/LanguageContext';
 
 export default function AccountsList() {
     const { user, loading: authLoading } = useAuth();
+    const { t, formatCurrency, language } = useLanguage();
     const navigate = useNavigate();
     const location = useLocation();
 
@@ -66,6 +68,7 @@ export default function AccountsList() {
     const [errorMsg, setErrorMsg] = useState('');
     const [successMsg, setSuccessMsg] = useState('');
     const [submitting, setSubmitting] = useState(false);
+    const [loadError, setLoadError] = useState('');
 
     // Sync tab when navigating between /admin/accounts and /accounts
     useEffect(() => {
@@ -86,6 +89,7 @@ export default function AccountsList() {
 
     const loadAccounts = async () => {
         setLoading(true);
+        setLoadError('');
         try {
             if (showingAll) {
                 const res = await api.get('/accounts', {
@@ -122,6 +126,8 @@ export default function AccountsList() {
             }
         } catch (err) {
             console.error(err);
+            setLoadError(err.response?.data?.message || t('accounts.loadFailed'));
+            setAccounts([]);
         } finally {
             setLoading(false);
         }
@@ -156,7 +162,7 @@ export default function AccountsList() {
                 account_name: newAccName,
                 initial_deposit: parseFloat(deposit) || 0,
             });
-            setSuccessMsg('Account opened successfully!');
+            setSuccessMsg(t('accounts.accountOpened'));
             await loadAccounts();
             setTimeout(() => {
                 setOpenModal(false);
@@ -164,36 +170,40 @@ export default function AccountsList() {
                 setNewAccName('');
             }, 1000);
         } catch (err) {
-            setErrorMsg(err.response?.data?.message || 'Failed to open account.');
+            setErrorMsg(err.response?.data?.message || t('accounts.accountOpenFailed'));
         } finally {
             setSubmitting(false);
         }
     };
 
     const handleBlock = async (id) => {
-        const reason = prompt('Please enter reason to block this account:');
+        const reason = prompt(t('accounts.blockReasonPrompt'));
         if (!reason) return;
         try {
             await api.post(`/accounts/${id}/block`, { reason });
             loadAccounts();
         } catch (err) {
-            alert(err.response?.data?.message || 'Action failed.');
+            alert(err.response?.data?.message || t('accounts.actionFailed'));
         }
     };
 
     const handleUnblock = async (id) => {
-        if (!window.confirm('Restore this account to active status?')) return;
+        if (!window.confirm(t('accounts.restoreConfirm'))) return;
         try {
             await api.post(`/accounts/${id}/unblock`);
             loadAccounts();
         } catch (err) {
-            alert(err.response?.data?.message || 'Action failed.');
+            alert(err.response?.data?.message || t('accounts.actionFailed'));
         }
     };
 
     const formatType = (val) => {
         if (!val) return 'N/A';
         const str = typeof val === 'object' ? (val.code || val.name || '') : String(val);
+        const code = str.toLowerCase();
+        if (code === 'checking' || code.includes('checking')) return t('accounts.checking');
+        if (code === 'savings' || code.includes('savings')) return t('accounts.savings');
+        if (code.includes('fixed') || code.includes('fixed_deposit')) return t('accounts.fixedDeposit');
         return str.replace(/_/g, ' ').toUpperCase() || 'N/A';
     };
 
@@ -207,12 +217,12 @@ export default function AccountsList() {
             <Box display="flex" justifyContent="space-between" alignItems="center" mb={3}>
                 <Box>
                     <Typography variant="h4" fontWeight={800} gutterBottom>
-                        {showingAll ? 'All Bank Accounts Directory' : 'My Bank Accounts'}
+                        {showingAll ? t('accounts.directoryTitle') : t('accounts.myTitle')}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
                         {showingAll
-                            ? 'Administrative overview and status control for all simulated accounts in the banking system.'
-                            : 'Manage your checking accounts, high-yield savings, and fixed-term deposit accounts.'}
+                            ? t('accounts.directorySubtitle')
+                            : t('accounts.mySubtitle')}
                     </Typography>
                 </Box>
                 <Button
@@ -220,7 +230,7 @@ export default function AccountsList() {
                     startIcon={<AddIcon />}
                     onClick={() => { setErrorMsg(''); setSuccessMsg(''); setOpenModal(true); }}
                 >
-                    Open New Account
+                    {t('accounts.openNew')}
                 </Button>
             </Box>
 
@@ -228,8 +238,8 @@ export default function AccountsList() {
             {isStaff && (
                 <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 3 }}>
                     <Tabs value={viewTab} onChange={(e, val) => { setViewTab(val); setPage(1); }}>
-                        <Tab label="All System Accounts (Directory)" />
-                        <Tab label="My Personal Accounts" />
+                        <Tab label={t('accounts.allSystem')} />
+                        <Tab label={t('accounts.myPersonal')} />
                     </Tabs>
                 </Box>
             )}
@@ -239,43 +249,51 @@ export default function AccountsList() {
                 <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
                     <TextField
                         size="small"
-                        label="Search Account No. or Name"
+                        label={t('accounts.searchLabel')}
                         value={search}
                         onChange={(e) => { setSearch(e.target.value); setPage(1); }}
                         sx={{ minWidth: 260 }}
-                        placeholder="Type to filter..."
+                        placeholder={t('accounts.searchPlaceholder')}
                     />
                     <TextField
                         select
                         size="small"
-                        label="Account Type"
+                        label={t('accounts.accountType')}
                         value={typeFilter}
                         onChange={(e) => { setTypeFilter(e.target.value); setPage(1); }}
                         sx={{ minWidth: 160 }}
                     >
-                        <MenuItem value="">All Types</MenuItem>
-                        <MenuItem value="checking">Checking</MenuItem>
-                        <MenuItem value="savings">Savings</MenuItem>
-                        <MenuItem value="fixed_deposit">Fixed Deposit</MenuItem>
+                        <MenuItem value="">{t('accounts.allTypes')}</MenuItem>
+                        <MenuItem value="checking">{t('accounts.checking')}</MenuItem>
+                        <MenuItem value="savings">{t('accounts.savings')}</MenuItem>
+                        <MenuItem value="fixed_deposit">{t('accounts.fixedDeposit')}</MenuItem>
                     </TextField>
                     <TextField
                         select
                         size="small"
-                        label="Account Status"
+                        label={t('accounts.accountStatus')}
                         value={statusFilter}
                         onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
                         sx={{ minWidth: 140 }}
                     >
-                        <MenuItem value="">All Statuses</MenuItem>
-                        <MenuItem value="active">Active</MenuItem>
-                        <MenuItem value="blocked">Blocked</MenuItem>
-                        <MenuItem value="closed">Closed</MenuItem>
+                        <MenuItem value="">{t('status.all')}</MenuItem>
+                        <MenuItem value="active">{t('status.active')}</MenuItem>
+                        <MenuItem value="blocked">{t('status.blocked')}</MenuItem>
+                        <MenuItem value="closed">{t('status.closed')}</MenuItem>
                     </TextField>
                 </Stack>
             </Card>
 
             {/* Table */}
             <Card sx={{ borderRadius: 3, position: 'relative' }}>
+                {loadError && (
+                    <Alert severity="error" sx={{ m: 2 }}>
+                        {loadError}
+                        <Button size="small" sx={{ ml: 1 }} onClick={loadAccounts}>
+                            {t('common.refresh')}
+                        </Button>
+                    </Alert>
+                )}
                 {loading && (
                     <LinearProgress sx={{ position: 'absolute', top: 0, left: 0, right: 0, zIndex: 2 }} />
                 )}
@@ -283,14 +301,14 @@ export default function AccountsList() {
                     <Table>
                         <TableHead>
                             <TableRow>
-                                <TableCell>Account Number</TableCell>
-                                <TableCell>Account Title</TableCell>
-                                {showingAll && <TableCell>Owner</TableCell>}
-                                <TableCell>Type</TableCell>
-                                <TableCell align="right">Available Balance</TableCell>
-                                <TableCell>Status</TableCell>
-                                <TableCell>Maturity / Terms</TableCell>
-                                <TableCell align="center">Actions</TableCell>
+                                <TableCell>{t('accounts.accountNumber')}</TableCell>
+                                <TableCell>{t('accounts.accountTitle')}</TableCell>
+                                {showingAll && <TableCell>{t('accounts.owner')}</TableCell>}
+                                <TableCell>{t('accounts.type')}</TableCell>
+                                <TableCell align="right">{t('accounts.availableBalance')}</TableCell>
+                                <TableCell>{t('common.status')}</TableCell>
+                                <TableCell>{t('accounts.maturityTerms')}</TableCell>
+                                <TableCell align="center">{t('common.actions')}</TableCell>
                             </TableRow>
                         </TableHead>
                         <TableBody>
@@ -303,7 +321,7 @@ export default function AccountsList() {
                             ) : accounts.length === 0 ? (
                                 <TableRow>
                                     <TableCell colSpan={showingAll ? 8 : 7} align="center" sx={{ py: 4, color: 'text.secondary' }}>
-                                        No bank accounts found matching criteria.
+                                        {t('accounts.noAccountsFound')}
                                     </TableCell>
                                 </TableRow>
                             ) : (
@@ -331,25 +349,27 @@ export default function AccountsList() {
                                                 />
                                             </TableCell>
                                             <TableCell align="right" sx={{ fontWeight: 800, color: 'primary.main', fontSize: '0.95rem' }}>
-                                                ${Number(acc.balance).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                                {formatCurrency(acc.balance)}
                                             </TableCell>
                                             <TableCell>
                                                 <StatusBadge status={acc.status} />
                                             </TableCell>
                                             <TableCell sx={{ fontSize: '0.8rem', color: 'text.secondary' }}>
-                                                {acc.maturity_date ? `Matures: ${new Date(acc.maturity_date).toLocaleDateString()}` : 'Standard'}
+                                                {acc.maturity_date
+                                                    ? `${t('accounts.matures')}: ${new Date(acc.maturity_date).toLocaleDateString(language === 'rw' ? 'rw-RW' : language === 'fr' ? 'fr-FR' : 'en-US')}`
+                                                    : t('accounts.standard')}
                                             </TableCell>
                                             <TableCell align="center">
-                                                <IconButton size="small" onClick={() => navigate(`/accounts/${acc.id}`)} title="View Account Details">
+                                                <IconButton size="small" onClick={() => navigate(`/accounts/${acc.id}`)} title={t('accounts.viewDetails')}>
                                                     <VisibilityIcon fontSize="small" />
                                                 </IconButton>
                                                 {showingAll && (
                                                     acc.status === 'blocked' ? (
-                                                        <IconButton size="small" color="success" onClick={() => handleUnblock(acc.id)} title="Unblock Account">
+                                                        <IconButton size="small" color="success" onClick={() => handleUnblock(acc.id)} title={t('accounts.unblock')}>
                                                             <CheckCircleIcon fontSize="small" />
                                                         </IconButton>
                                                     ) : (
-                                                        <IconButton size="small" color="error" onClick={() => handleBlock(acc.id)} title="Block Account">
+                                                        <IconButton size="small" color="error" onClick={() => handleBlock(acc.id)} title={t('accounts.block')}>
                                                             <BlockIcon fontSize="small" />
                                                         </IconButton>
                                                     )
@@ -372,35 +392,35 @@ export default function AccountsList() {
 
             {/* Create Account Modal */}
             <Dialog open={openModal} onClose={() => setOpenModal(false)} maxWidth="sm" fullWidth>
-                <DialogTitle fontWeight={700}>Open a New Simulated Bank Account</DialogTitle>
+                <DialogTitle fontWeight={700}>{t('accounts.openModalTitle')}</DialogTitle>
                 <DialogContent dividers>
                     {errorMsg && <Alert severity="error" sx={{ mb: 2 }}>{errorMsg}</Alert>}
                     {successMsg && <Alert severity="success" sx={{ mb: 2 }}>{successMsg}</Alert>}
                     <TextField
                         select
                         fullWidth
-                        label="Account Type"
+                        label={t('accounts.accountType')}
                         value={newTypeId}
                         onChange={(e) => setNewTypeId(e.target.value)}
                         margin="normal"
                     >
-                        {accountTypes.map((t) => (
-                            <MenuItem key={t.id} value={t.id}>
-                                {t.name} (Min: ${t.minimum_balance} | Rate: {t.interest_rate}% | Term: {t.lock_period_days} days)
+                        {accountTypes.map((accountType) => (
+                            <MenuItem key={accountType.id} value={accountType.id}>
+                                {accountType.name} ({t('accounts.minimum')}: {formatCurrency(accountType.minimum_balance)} | {t('accounts.rate')}: {accountType.interest_rate}% | {t('accounts.term')}: {accountType.lock_period_days} {t('loans.months')})
                             </MenuItem>
                         ))}
                     </TextField>
                     <TextField
                         fullWidth
-                        label="Account Nickname / Name"
+                        label={t('accounts.accountName')}
                         value={newAccName}
                         onChange={(e) => setNewAccName(e.target.value)}
                         margin="normal"
-                        placeholder="e.g. My Savings Wallet"
+                        placeholder={t('accounts.accountNamePlaceholder')}
                     />
                     <TextField
                         fullWidth
-                        label="Initial Opening Balance ($)"
+                        label={`${t('accounts.initialBalance')} (FRW)`}
                         type="number"
                         value={deposit}
                         onChange={(e) => setDeposit(e.target.value)}
@@ -409,9 +429,9 @@ export default function AccountsList() {
                     />
                 </DialogContent>
                 <DialogActions sx={{ p: 2 }}>
-                    <Button onClick={() => setOpenModal(false)}>Cancel</Button>
+                    <Button onClick={() => setOpenModal(false)}>{t('common.cancel')}</Button>
                     <Button onClick={handleCreateAccount} variant="contained" disabled={submitting}>
-                        {submitting ? <CircularProgress size={20} /> : 'Confirm & Open'}
+                        {submitting ? <CircularProgress size={20} /> : t('accounts.confirmOpen')}
                     </Button>
                 </DialogActions>
             </Dialog>

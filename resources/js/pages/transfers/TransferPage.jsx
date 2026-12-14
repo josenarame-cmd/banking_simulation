@@ -158,7 +158,7 @@ export default function TransferPage() {
     };
 
     const selectedAccount = accounts.find(a => a.id === fromAccountId);
-    const isHighValue = parseFloat(amount) > 10000;
+    const isHighValue = parseFloat(amount) >= 10000000;
 
     return (
         <Container maxWidth="md" sx={{ py: 3 }}>
@@ -226,7 +226,7 @@ export default function TransferPage() {
                                     loadingAccounts
                                         ? 'Loading available accounts...'
                                         : selectedAccount
-                                            ? `Available Balance: $${Number(selectedAccount.balance).toLocaleString('en-US', { minimumFractionDigits: 2 })} | Type: ${(typeof selectedAccount.account_type === 'object' ? (selectedAccount.account_type?.name || selectedAccount.account_type?.code) : selectedAccount.account_type || '').toUpperCase()}`
+                                            ? `Available Balance: ${Number(selectedAccount.balance).toLocaleString('en-US', { minimumFractionDigits: 2 })} FRW | Type: ${(typeof selectedAccount.account_type === 'object' ? (selectedAccount.account_type?.name || selectedAccount.account_type?.code) : selectedAccount.account_type || '').toUpperCase()}`
                                             : accounts.length === 0
                                                 ? 'No bank accounts available.'
                                                 : 'Select the originating account for this transaction.'
@@ -236,7 +236,7 @@ export default function TransferPage() {
                             >
                                 {accounts.map((acc) => (
                                     <MenuItem key={acc.id} value={acc.id}>
-                                        {acc.account_name} — {acc.account_number} (${Number(acc.balance).toLocaleString('en-US', { minimumFractionDigits: 2 })})
+                                        {acc.account_name} — {acc.account_number} ({Number(acc.balance).toLocaleString('en-US', { minimumFractionDigits: 2 })} FRW)
                                         {acc.user && isStaff && acc.user.id !== user?.id ? ` [Owner: ${acc.user.name}]` : ''}
                                     </MenuItem>
                                 ))}
@@ -304,7 +304,7 @@ export default function TransferPage() {
                         <Grid item xs={12} sm={6}>
                             <TextField
                                 fullWidth
-                                label="Transfer Amount ($)"
+                                label="Transfer Amount (FRW)"
                                 type="number"
                                 value={amount}
                                 onChange={(e) => setAmount(e.target.value)}
@@ -330,7 +330,7 @@ export default function TransferPage() {
                         {isHighValue && (
                             <Grid item xs={12}>
                                 <Alert severity="info" icon={<InfoOutlinedIcon />}>
-                                    <strong>High-Value Transaction Notice:</strong> Transfers exceeding <strong>$10,000.00</strong> require authorization under the banking simulation two-step approval workflow. Funds will be queued for administrator or instructor review.
+                                    <strong>High-Value Transaction Notice:</strong> Transfers exceeding <strong>FRW 10,000,000.00</strong> require authorization under the banking simulation two-step approval workflow. Funds will be queued for administrator or instructor review.
                                 </Alert>
                             </Grid>
                         )}

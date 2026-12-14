@@ -183,16 +183,16 @@ export default function ReportsPage() {
                                     <Typography variant="subtitle1" fontWeight={700}>Total Cash Inflow</Typography>
                                 </Box>
                                 <Typography variant="h4" fontWeight={800} color="success.main" my={1}>
-                                    ${Number(cashflow?.inflow?.total_inflow || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                    {Number(cashflow?.inflow?.total_inflow || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} FRW
                                 </Typography>
                                 <Divider sx={{ my: 1.5 }} />
                                 <Box display="flex" justifyContent="space-between">
                                     <Typography variant="body2" color="text.secondary">Deposits:</Typography>
-                                    <Typography variant="body2" fontWeight={600}>${Number(cashflow?.inflow?.deposits || 0).toLocaleString()}</Typography>
+                                    <Typography variant="body2" fontWeight={600}>{Number(cashflow?.inflow?.deposits || 0).toLocaleString()} FRW</Typography>
                                 </Box>
                                 <Box display="flex" justifyContent="space-between">
                                     <Typography variant="body2" color="text.secondary">Fees Collected:</Typography>
-                                    <Typography variant="body2" fontWeight={600}>${Number(cashflow?.inflow?.fees_collected || 0).toLocaleString()}</Typography>
+                                    <Typography variant="body2" fontWeight={600}>{Number(cashflow?.inflow?.fees_collected || 0).toLocaleString()} FRW</Typography>
                                 </Box>
                             </Paper>
                         </Grid>
@@ -204,16 +204,16 @@ export default function ReportsPage() {
                                     <Typography variant="subtitle1" fontWeight={700}>Total Cash Outflow</Typography>
                                 </Box>
                                 <Typography variant="h4" fontWeight={800} color="error.main" my={1}>
-                                    ${Number(cashflow?.outflow?.total_outflow || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                    {Number(cashflow?.outflow?.total_outflow || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} FRW
                                 </Typography>
                                 <Divider sx={{ my: 1.5 }} />
                                 <Box display="flex" justifyContent="space-between">
                                     <Typography variant="body2" color="text.secondary">Withdrawals:</Typography>
-                                    <Typography variant="body2" fontWeight={600}>${Number(cashflow?.outflow?.withdrawals || 0).toLocaleString()}</Typography>
+                                    <Typography variant="body2" fontWeight={600}>{Number(cashflow?.outflow?.withdrawals || 0).toLocaleString()} FRW</Typography>
                                 </Box>
                                 <Box display="flex" justifyContent="space-between">
                                     <Typography variant="body2" color="text.secondary">Interest Paid:</Typography>
-                                    <Typography variant="body2" fontWeight={600}>${Number(cashflow?.outflow?.interest_paid || 0).toLocaleString()}</Typography>
+                                    <Typography variant="body2" fontWeight={600}>{Number(cashflow?.outflow?.interest_paid || 0).toLocaleString()} FRW</Typography>
                                 </Box>
                             </Paper>
                         </Grid>
@@ -225,12 +225,12 @@ export default function ReportsPage() {
                                     <Typography variant="subtitle1" fontWeight={700}>Net Operational Cashflow</Typography>
                                 </Box>
                                 <Typography variant="h4" fontWeight={800} color="primary.main" my={1}>
-                                    ${Number(cashflow?.net_cashflow || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                    {Number(cashflow?.net_cashflow || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })} FRW
                                 </Typography>
                                 <Divider sx={{ my: 1.5 }} />
                                 <Box display="flex" justifyContent="space-between">
                                     <Typography variant="body2" color="text.secondary">Interbank Transfers:</Typography>
-                                    <Typography variant="body2" fontWeight={600}>${Number(cashflow?.interbank_volume || 0).toLocaleString()}</Typography>
+                                    <Typography variant="body2" fontWeight={600}>{Number(cashflow?.interbank_volume || 0).toLocaleString()} FRW</Typography>
                                 </Box>
                             </Paper>
                         </Grid>

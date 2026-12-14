@@ -53,15 +53,15 @@ class FraudMonitoringService
                     'type' => 'velocity_alert',
                     'severity' => 'high',
                     'title' => "Rapid Transfer Velocity Detected ({$rt->tx_count} transfers)",
-                    'description' => "Account {$account->account_number} performed {$rt->tx_count} transfers totaling \${$rt->total_volume} in less than 2 hours.",
+                    'description' => "Account {$account->account_number} performed {$rt->tx_count} transfers totaling FRW {$rt->total_volume} in less than 2 hours.",
                     'entity' => $account->account_number,
                     'timestamp' => $rt->last_tx,
                 ];
             }
         }
 
-        // 3. Transactions requiring approval or exceeding $10,000 threshold
-        $highValueTx = Transaction::where('amount', '>=', 10000.00)
+        // 3. Transactions requiring approval or exceeding FRW 10,000,000 threshold
+        $highValueTx = Transaction::where('amount', '>=', 10000000.00)
             ->where('created_at', '>=', Carbon::now()->subDays(7))
             ->with(['fromAccount', 'toAccount', 'initiator'])
             ->orderBy('created_at', 'desc')
@@ -72,8 +72,8 @@ class FraudMonitoringService
             $alerts[] = [
                 'type' => 'high_value',
                 'severity' => 'medium',
-                'title' => "High-Value Transaction Flagged (\${$htx->amount})",
-                'description' => "Transaction {$htx->reference} of \${$htx->amount} initiated by {$htx->initiator->name}. Status: {$htx->status}.",
+                'title' => "High-Value Transaction Flagged (FRW {$htx->amount})",
+                'description' => "Transaction {$htx->reference} of FRW {$htx->amount} initiated by {$htx->initiator->name}. Status: {$htx->status}.",
                 'entity' => $htx->reference,
                 'timestamp' => $htx->created_at->toIso8601String(),
             ];

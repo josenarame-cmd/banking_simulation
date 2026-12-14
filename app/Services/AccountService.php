@@ -43,7 +43,7 @@ class AccountService
 
         // Validate minimum balance requirement
         if ($initialDeposit < (float) $accountType->minimum_balance) {
-            throw new Exception("Initial deposit must be at least {$accountType->minimum_balance} USD for {$accountType->name}.");
+            throw new Exception("Initial deposit must be at least FRW {$accountType->minimum_balance} for {$accountType->name}.");
         }
 
         $accountNumber = self::generateAccountNumber($accountType->code);
@@ -60,7 +60,7 @@ class AccountService
             'account_number' => $accountNumber,
             'account_name' => $accountName,
             'account_type' => $accountType->code,
-            'currency' => 'USD',
+            'currency' => 'FRW',
             'balance' => 0.00, // starts at 0, deposit transaction handles balance if > 0
             'status' => 'active',
             'opened_at' => now(),
@@ -152,7 +152,7 @@ class AccountService
     public static function closeAccount(BankAccount $account, int $actorId): BankAccount
     {
         if ($account->balance > 0) {
-            throw new Exception("Cannot close account {$account->account_number} with a remaining balance of \${$account->balance}. Please withdraw or transfer funds first.");
+            throw new Exception("Cannot close account {$account->account_number} with a remaining balance of FRW {$account->balance}. Please withdraw or transfer funds first.");
         }
 
         $account->update([

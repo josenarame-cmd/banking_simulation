@@ -10,17 +10,15 @@ import {
     Alert,
     Box,
     Grid,
-    FormControl,
-    InputLabel,
-    Select,
-    MenuItem,
     CircularProgress
 } from '@mui/material';
 import AccountBalanceIcon from '@mui/icons-material/AccountBalance';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 
 export default function Register() {
     const { register } = useAuth();
+    const { t } = useLanguage();
     const navigate = useNavigate();
 
     const [formData, setFormData] = useState({
@@ -29,7 +27,6 @@ export default function Register() {
         password: '',
         password_confirmation: '',
         phone: '',
-        role: 'customer',
         address: '',
         date_of_birth: '',
         identification_number: '',
@@ -45,7 +42,7 @@ export default function Register() {
         e.preventDefault();
         setError('');
         if (formData.password !== formData.password_confirmation) {
-            setError('Passwords do not match.');
+            setError(t('auth.passwordsMismatch'));
             return;
         }
 
@@ -56,7 +53,7 @@ export default function Register() {
             else if (user.role === 'officer') navigate('/instructor/dashboard');
             else navigate('/dashboard');
         } catch (err) {
-            setError(err.response?.data?.message || 'Registration failed. Please check inputs.');
+            setError(err.response?.data?.message || t('auth.registrationFailed'));
         } finally {
             setLoading(false);
         }
@@ -80,10 +77,10 @@ export default function Register() {
                             <AccountBalanceIcon sx={{ fontSize: 36 }} />
                         </Box>
                         <Typography variant="h5" fontWeight={800}>
-                            Open a Simulated Banking Account
+                            {t('auth.registerTitle')}
                         </Typography>
                         <Typography variant="body2" color="text.secondary">
-                            Create your digital profile. Includes a complimentary $1,000 checking account bonus!
+                            {t('auth.registerDescription')}
                         </Typography>
                     </Box>
 
@@ -94,7 +91,7 @@ export default function Register() {
                             <Grid item xs={12} sm={6}>
                                 <TextField
                                     fullWidth
-                                    label="Full Legal Name"
+                                    label={t('auth.fullName')}
                                     name="name"
                                     value={formData.name}
                                     onChange={handleChange}
@@ -104,7 +101,7 @@ export default function Register() {
                             <Grid item xs={12} sm={6}>
                                 <TextField
                                     fullWidth
-                                    label="Email Address"
+                                    label={t('auth.emailAddress')}
                                     type="email"
                                     name="email"
                                     value={formData.email}
@@ -116,7 +113,7 @@ export default function Register() {
                             <Grid item xs={12} sm={6}>
                                 <TextField
                                     fullWidth
-                                    label="Phone Number"
+                                    label={t('auth.phoneNumber')}
                                     name="phone"
                                     value={formData.phone}
                                     onChange={handleChange}
@@ -124,25 +121,9 @@ export default function Register() {
                                 />
                             </Grid>
                             <Grid item xs={12} sm={6}>
-                                <FormControl fullWidth>
-                                    <InputLabel id="role-select-label">Account Role</InputLabel>
-                                    <Select
-                                        labelId="role-select-label"
-                                        name="role"
-                                        value={formData.role}
-                                        label="Account Role"
-                                        onChange={handleChange}
-                                    >
-                                        <MenuItem value="customer">Banking Customer</MenuItem>
-                                        <MenuItem value="officer">Compliance Officer</MenuItem>
-                                    </Select>
-                                </FormControl>
-                            </Grid>
-
-                            <Grid item xs={12} sm={6}>
                                 <TextField
                                     fullWidth
-                                    label="National ID / Passport No."
+                                    label={t('auth.identityNumber')}
                                     name="identification_number"
                                     value={formData.identification_number}
                                     onChange={handleChange}
@@ -151,7 +132,7 @@ export default function Register() {
                             <Grid item xs={12} sm={6}>
                                 <TextField
                                     fullWidth
-                                    label="Date of Birth"
+                                    label={t('auth.dateOfBirth')}
                                     type="date"
                                     name="date_of_birth"
                                     value={formData.date_of_birth}
@@ -163,7 +144,7 @@ export default function Register() {
                             <Grid item xs={12}>
                                 <TextField
                                     fullWidth
-                                    label="Residential Address"
+                                    label={t('auth.address')}
                                     name="address"
                                     value={formData.address}
                                     onChange={handleChange}
@@ -173,7 +154,7 @@ export default function Register() {
                             <Grid item xs={12} sm={6}>
                                 <TextField
                                     fullWidth
-                                    label="Password (min 8 characters)"
+                                    label={t('auth.passwordMinimum')}
                                     type="password"
                                     name="password"
                                     value={formData.password}
@@ -184,7 +165,7 @@ export default function Register() {
                             <Grid item xs={12} sm={6}>
                                 <TextField
                                     fullWidth
-                                    label="Confirm Password"
+                                    label={t('auth.confirmPassword')}
                                     type="password"
                                     name="password_confirmation"
                                     value={formData.password_confirmation}
@@ -202,15 +183,15 @@ export default function Register() {
                             disabled={loading}
                             sx={{ mt: 3, mb: 2, py: 1.3, fontWeight: 700 }}
                         >
-                            {loading ? <CircularProgress size={24} color="inherit" /> : 'Create Account'}
+                            {loading ? <CircularProgress size={24} color="inherit" /> : t('auth.createAccount')}
                         </Button>
                     </form>
 
                     <Box textAlign="center" mt={2}>
                         <Typography variant="body2" color="text.secondary">
-                            Already registered?{' '}
+                            {t('auth.alreadyRegistered')}{' '}
                             <RouterLink to="/login" style={{ color: '#0284c7', fontWeight: 600, textDecoration: 'none' }}>
-                                Sign in here
+                                {t('auth.signInHere')}
                             </RouterLink>
                         </Typography>
                     </Box>

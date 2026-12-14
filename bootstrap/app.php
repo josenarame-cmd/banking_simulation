@@ -12,13 +12,16 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Register route middleware aliases
         $middleware->alias([
             'role' => \App\Http\Middleware\RoleMiddleware::class,
             'idempotent' => \App\Http\Middleware\IdempotencyMiddleware::class,
         ]);
+        // Append locale middleware to the web group (runs after session start)
+        $middleware->web(append: [\App\Http\Middleware\SetLocale::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        // Return JSON 401 for API routes instead of redirecting to [login] named route
+        // Return JSON 401 for API routes instead of redirecting to login
         $exceptions->render(function (\Illuminate\Auth\AuthenticationException $e, \Illuminate\Http\Request $request) {
             if ($request->is('api/*') || $request->expectsJson()) {
                 return response()->json([
@@ -35,4 +38,6 @@ return Application::configure(basePath: dirname(__DIR__))
                 ], 403);
             }
         });
-    })->create();
+    })
+    ->create();
+?>

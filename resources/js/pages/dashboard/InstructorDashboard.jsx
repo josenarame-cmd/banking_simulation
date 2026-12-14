@@ -90,7 +90,7 @@ export default function InstructorDashboard() {
             >
                 <strong>Double-Entry Accounting Status:</strong>{' '}
                 {m.is_ledger_balanced
-                    ? `BALANCED — Total Debits ($${Number(m.total_ledger_debits).toLocaleString()}) equal Total Credits ($${Number(m.total_ledger_credits).toLocaleString()}). All accounting constraints satisfied.`
+                    ? `BALANCED — Total Debits (FRW ${Number(m.total_ledger_debits).toLocaleString()}) equal Total Credits (FRW ${Number(m.total_ledger_credits).toLocaleString()}). All accounting constraints satisfied.`
                     : 'DISCREPANCY DETECTED — Debits and credits are unbalanced. Immediate ledger reconciliation investigation required.'}
             </Alert>
 
@@ -162,7 +162,7 @@ export default function InstructorDashboard() {
                                                     <Chip label={learner.accounts?.length || 0} size="small" />
                                                 </TableCell>
                                                 <TableCell align="right" fontWeight={700}>
-                                                    ${total.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                                    {total.toLocaleString('en-US', { minimumFractionDigits: 2 })} FRW
                                                 </TableCell>
                                             </TableRow>
                                         );
@@ -197,7 +197,7 @@ export default function InstructorDashboard() {
                                                 {tx.transaction_type?.replace(/_/g, ' ')}
                                             </TableCell>
                                             <TableCell fontWeight={700}>
-                                                ${Number(tx.amount).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                                {Number(tx.amount).toLocaleString('en-US', { minimumFractionDigits: 2 })} FRW
                                             </TableCell>
                                             <TableCell>{tx.initiator?.name || 'System'}</TableCell>
                                             <TableCell align="right">

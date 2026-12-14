@@ -104,7 +104,7 @@ export default function AccountDetails() {
 
                         <Typography variant="caption" color="text.secondary">Current Settled Balance</Typography>
                         <Typography variant="h3" fontWeight={800} color="primary" sx={{ my: 1 }}>
-                            ${Number(account?.balance).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                            {Number(account?.balance).toLocaleString('en-US', { minimumFractionDigits: 2 })} FRW
                         </Typography>
 
                         <Divider sx={{ my: 2 }} />
@@ -184,13 +184,13 @@ export default function AccountDetails() {
                                                     <StatusBadge status={le.entry_type} />
                                                 </TableCell>
                                                 <TableCell align="right" sx={{ color: 'error.main', fontWeight: le.debit > 0 ? 700 : 400 }}>
-                                                    {le.debit > 0 ? `-$${Number(le.debit).toLocaleString('en-US', { minimumFractionDigits: 2 })}` : '-'}
+                                                    {le.debit > 0 ? `-${Number(le.debit).toLocaleString('en-US', { minimumFractionDigits: 2 })} FRW` : '-'}
                                                 </TableCell>
                                                 <TableCell align="right" sx={{ color: 'success.main', fontWeight: le.credit > 0 ? 700 : 400 }}>
-                                                    {le.credit > 0 ? `+$${Number(le.credit).toLocaleString('en-US', { minimumFractionDigits: 2 })}` : '-'}
+                                                    {le.credit > 0 ? `+${Number(le.credit).toLocaleString('en-US', { minimumFractionDigits: 2 })} FRW` : '-'}
                                                 </TableCell>
                                                 <TableCell align="right" sx={{ fontWeight: 700 }}>
-                                                    ${Number(le.balance_after).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                                    {Number(le.balance_after).toLocaleString('en-US', { minimumFractionDigits: 2 })} FRW
                                                 </TableCell>
                                             </TableRow>
                                         ))

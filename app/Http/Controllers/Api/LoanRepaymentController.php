@@ -17,12 +17,12 @@ class LoanRepaymentController extends Controller
      */
     public function repay(Request $request, int $loanId): JsonResponse
     {
-        $request->validate(['amount' => 'required|numeric|min:0.01']);
+        $request->validate(['amount' => 'required|numeric|decimal:0,2|min:0.01']);
 
         $loan = Loan::with('account')->findOrFail($loanId);
         $user = $request->user();
 
-        if (!$user->isAdmin() && !$user->isInstructor() && $loan->user_id !== $user->id) {
+        if (! $user->isAdmin() && ! $user->isInstructor() && $loan->user_id !== $user->id) {
             return response()->json(['message' => 'Unauthorized to repay this loan.'], 403);
         }
 
@@ -31,7 +31,7 @@ class LoanRepaymentController extends Controller
 
             return response()->json([
                 'status' => 'success',
-                'message' => "Repayment of \${$request->amount} successfully processed.",
+                'message' => "Repayment of FRW {$request->amount} successfully processed.",
                 'repayment' => $repayment->load(['loan', 'transaction']),
                 'remaining_loan_balance' => $repayment->remaining_balance,
             ]);
@@ -56,4 +56,3 @@ class LoanRepaymentController extends Controller
         return response()->json($repayments);
     }
 }
-

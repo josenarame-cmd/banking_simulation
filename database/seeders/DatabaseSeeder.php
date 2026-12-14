@@ -36,9 +36,9 @@ class DatabaseSeeder extends Seeder
             'description' => 'Everyday transactional banking account with routine deposits, withdrawals, and transfers.',
             'minimum_balance' => 0.00,
             'interest_rate' => 0.00,
-            'withdrawal_limit' => 5000.00,
+            'withdrawal_limit' => 5000000.00,
             'lock_period_days' => 0,
-            'maintenance_fee' => 5.00,
+            'maintenance_fee' => 5000.00,
             'status' => 'active',
         ]);
 
@@ -46,9 +46,9 @@ class DatabaseSeeder extends Seeder
             'name' => 'Savings Account',
             'code' => 'savings',
             'description' => 'High-yield interest bearing account with periodic interest accruals.',
-            'minimum_balance' => 100.00,
+            'minimum_balance' => 100000.00,
             'interest_rate' => 4.50,
-            'withdrawal_limit' => 2000.00,
+            'withdrawal_limit' => 2000000.00,
             'lock_period_days' => 0,
             'maintenance_fee' => 0.00,
             'status' => 'active',
@@ -58,7 +58,7 @@ class DatabaseSeeder extends Seeder
             'name' => 'Fixed Deposit Account',
             'code' => 'fixed_deposit',
             'description' => 'Fixed-term deposit with higher return rate and restricted early withdrawals.',
-            'minimum_balance' => 1000.00,
+            'minimum_balance' => 1000000.00,
             'interest_rate' => 8.00,
             'withdrawal_limit' => 0.00,
             'lock_period_days' => 180,
@@ -85,7 +85,7 @@ class DatabaseSeeder extends Seeder
         FeeType::create([
             'name' => 'Monthly Account Maintenance',
             'code' => 'monthly_maintenance',
-            'amount' => 5.00,
+            'amount' => 5000.00,
             'calculation_method' => 'fixed',
             'applicable_account_type' => 'checking',
             'status' => 'active',
@@ -94,7 +94,7 @@ class DatabaseSeeder extends Seeder
         FeeType::create([
             'name' => 'Peer Transfer Fee',
             'code' => 'peer_transfer_fee',
-            'amount' => 1.50,
+            'amount' => 1500.00,
             'calculation_method' => 'fixed',
             'applicable_account_type' => 'all',
             'status' => 'active',
@@ -103,17 +103,17 @@ class DatabaseSeeder extends Seeder
         FeeType::create([
             'name' => 'ATM / Simulated Withdrawal Fee',
             'code' => 'withdrawal_fee',
-            'amount' => 2.00,
+            'amount' => 2000.00,
             'calculation_method' => 'fixed',
             'applicable_account_type' => 'checking',
             'status' => 'active',
         ]);
 
         // 4. System Settings
-        SystemSetting::set('approval_threshold', '10000.00', 'Transactions exceeding this amount require officer/admin approval');
-        SystemSetting::set('daily_transfer_limit', '50000.00', 'Maximum transfer limit per account per 24 hours');
+        SystemSetting::set('approval_threshold', '10000000.00', 'Transactions exceeding this amount require officer/admin approval');
+        SystemSetting::set('daily_transfer_limit', '50000000.00', 'Maximum transfer limit per account per 24 hours');
         SystemSetting::set('bank_name', 'FinTech Simulated Core Bank', 'System display name');
-        SystemSetting::set('default_currency', 'USD', 'Primary simulation currency');
+        SystemSetting::set('default_currency', 'FRW', 'Primary simulation currency');
         SystemSetting::set('system_status', 'active', 'Operational status of the banking platform');
 
         // 5. Seed Users
@@ -205,8 +205,8 @@ class DatabaseSeeder extends Seeder
             'account_number' => 'CHK-10000001',
             'account_name' => "James Carter's Checking",
             'account_type' => 'checking',
-            'currency' => 'USD',
-            'balance' => 12500.00,
+            'currency' => 'FRW',
+            'balance' => 12500000.00,
             'status' => 'active',
             'opened_at' => Carbon::now()->subMonths(3),
         ]);
@@ -218,8 +218,8 @@ class DatabaseSeeder extends Seeder
             'account_number' => 'SAV-20000001',
             'account_name' => "James Carter's High Yield Savings",
             'account_type' => 'savings',
-            'currency' => 'USD',
-            'balance' => 25000.00,
+            'currency' => 'FRW',
+            'balance' => 25000000.00,
             'status' => 'active',
             'opened_at' => Carbon::now()->subMonths(3),
         ]);
@@ -231,8 +231,8 @@ class DatabaseSeeder extends Seeder
             'account_number' => 'FD-30000001',
             'account_name' => "James Carter's 6-Month Term Deposit",
             'account_type' => 'fixed_deposit',
-            'currency' => 'USD',
-            'balance' => 10000.00,
+            'currency' => 'FRW',
+            'balance' => 10000000.00,
             'status' => 'active',
             'opened_at' => Carbon::now()->subMonths(2),
             'maturity_date' => Carbon::now()->addMonths(4),
@@ -245,8 +245,8 @@ class DatabaseSeeder extends Seeder
             'account_number' => 'CHK-10000002',
             'account_name' => "Jane Smith's Checking",
             'account_type' => 'checking',
-            'currency' => 'USD',
-            'balance' => 8400.00,
+            'currency' => 'FRW',
+            'balance' => 8400000.00,
             'status' => 'active',
             'opened_at' => Carbon::now()->subMonths(2),
         ]);
@@ -258,20 +258,20 @@ class DatabaseSeeder extends Seeder
             'account_number' => 'CHK-10000003',
             'account_name' => "Robert Mugisha's Checking",
             'account_type' => 'checking',
-            'currency' => 'USD',
-            'balance' => 4200.00,
+            'currency' => 'FRW',
+            'balance' => 4200000.00,
             'status' => 'active',
             'opened_at' => Carbon::now()->subMonth(),
         ]);
 
         // 7. Seed Transactions and Balanced Ledger Entries
-        // Initial Deposit for John's Checking ($15,000)
+        // Initial Deposit for John's Checking (FRW 15,000,000)
         $tx1 = Transaction::create([
             'reference' => 'TXN-' . strtoupper(Str::random(10)),
             'from_account_id' => null,
             'to_account_id' => $johnChecking->id,
             'transaction_type' => 'deposit',
-            'amount' => 15000.00,
+            'amount' => 15000000.00,
             'fee_amount' => 0.00,
             'description' => 'Initial opening cash deposit',
             'status' => 'completed',
@@ -282,9 +282,9 @@ class DatabaseSeeder extends Seeder
             'transaction_id' => $tx1->id,
             'account_id' => null,
             'entry_type' => 'debit',
-            'debit' => 15000.00,
+            'debit' => 15000000.00,
             'credit' => 0.00,
-            'balance_after' => 15000.00,
+            'balance_after' => 15000000.00,
             'created_at' => $tx1->created_at,
         ]);
         LedgerEntry::create([
@@ -292,18 +292,18 @@ class DatabaseSeeder extends Seeder
             'account_id' => $johnChecking->id,
             'entry_type' => 'credit',
             'debit' => 0.00,
-            'credit' => 15000.00,
-            'balance_after' => 15000.00,
+            'credit' => 15000000.00,
+            'balance_after' => 15000000.00,
             'created_at' => $tx1->created_at,
         ]);
 
-        // Transfer John Checking -> Jane Checking ($2,500)
+        // Transfer John Checking -> Jane Checking (FRW 2,500,000)
         $tx2 = Transaction::create([
             'reference' => 'TXN-' . strtoupper(Str::random(10)),
             'from_account_id' => $johnChecking->id,
             'to_account_id' => $janeChecking->id,
             'transaction_type' => 'peer_transfer',
-            'amount' => 2500.00,
+            'amount' => 2500000.00,
             'fee_amount' => 0.00,
             'description' => 'Software consultancy project milestone 1 payment',
             'status' => 'completed',
@@ -314,9 +314,9 @@ class DatabaseSeeder extends Seeder
             'transaction_id' => $tx2->id,
             'account_id' => $johnChecking->id,
             'entry_type' => 'debit',
-            'debit' => 2500.00,
+            'debit' => 2500000.00,
             'credit' => 0.00,
-            'balance_after' => 12500.00,
+            'balance_after' => 12500000.00,
             'created_at' => $tx2->created_at,
         ]);
         LedgerEntry::create([
@@ -324,18 +324,18 @@ class DatabaseSeeder extends Seeder
             'account_id' => $janeChecking->id,
             'entry_type' => 'credit',
             'debit' => 0.00,
-            'credit' => 2500.00,
-            'balance_after' => 8400.00,
+            'credit' => 2500000.00,
+            'balance_after' => 8400000.00,
             'created_at' => $tx2->created_at,
         ]);
 
-        // High Value Transfer pending approval ($15,000)
+        // High Value Transfer pending approval (FRW 15,000,000)
         $tx3 = Transaction::create([
             'reference' => 'TXN-HIGH-' . strtoupper(Str::random(8)),
             'from_account_id' => $johnChecking->id,
             'to_account_id' => $robertChecking->id,
             'transaction_type' => 'peer_transfer',
-            'amount' => 15000.00,
+            'amount' => 15000000.00,
             'fee_amount' => 0.00,
             'description' => 'Commercial equipment purchase simulated payment',
             'status' => 'requires_approval',
@@ -348,7 +348,7 @@ class DatabaseSeeder extends Seeder
             'approver_id' => null,
             'approval_level' => 1,
             'status' => 'pending',
-            'notes' => 'Awaiting compliance officer or admin review. Exceeds $10,000 threshold.',
+            'notes' => 'Awaiting compliance officer or admin review. Exceeds FRW 10,000,000 threshold.',
         ]);
 
         // 8. Seed Scheduled Transfer
@@ -356,7 +356,7 @@ class DatabaseSeeder extends Seeder
             'user_id' => $john->id,
             'from_account_id' => $johnChecking->id,
             'to_account_id' => $johnSavings->id,
-            'amount' => 500.00,
+            'amount' => 500000.00,
             'frequency' => 'monthly',
             'schedule_expression' => 'Every 1st of month',
             'start_date' => Carbon::now()->subMonth(),
@@ -369,13 +369,13 @@ class DatabaseSeeder extends Seeder
         $loan = Loan::create([
             'user_id' => $john->id,
             'account_id' => $johnChecking->id,
-            'principal_amount' => 5000.00,
+            'principal_amount' => 5000000.00,
             'interest_rate' => 10.00,
             'term_months' => 6,
             'repayment_frequency' => 'monthly',
-            'total_payable' => 5250.00,
-            'total_paid' => 1750.00,
-            'remaining_balance' => 3500.00,
+            'total_payable' => 5250000.00,
+            'total_paid' => 1750000.00,
+            'remaining_balance' => 3500000.00,
             'purpose' => 'FinTech laboratory simulation hardware setup',
             'status' => 'active',
             'requested_at' => Carbon::now()->subMonths(2),
@@ -391,10 +391,10 @@ class DatabaseSeeder extends Seeder
                 'loan_id' => $loan->id,
                 'installment_number' => $i,
                 'due_date' => $dueDate,
-                'principal_amount' => 833.33,
-                'interest_amount' => 41.67,
-                'total_amount' => 875.00,
-                'paid_amount' => $isPaid ? 875.00 : 0.00,
+                'principal_amount' => 833333.33,
+                'interest_amount' => 41666.67,
+                'total_amount' => 875000.00,
+                'paid_amount' => $isPaid ? 875000.00 : 0.00,
                 'status' => $isPaid ? 'paid' : 'pending',
                 'paid_at' => $isPaid ? Carbon::parse($dueDate)->subDays(2) : null,
             ]);
@@ -403,19 +403,19 @@ class DatabaseSeeder extends Seeder
         // Loan repayment records
         LoanRepayment::create([
             'loan_id' => $loan->id,
-            'amount' => 875.00,
-            'principal_paid' => 833.33,
-            'interest_paid' => 41.67,
-            'remaining_balance' => 4375.00,
+            'amount' => 875000.00,
+            'principal_paid' => 833333.33,
+            'interest_paid' => 41666.67,
+            'remaining_balance' => 4375000.00,
             'payment_date' => Carbon::now()->subMonth(),
             'status' => 'completed',
         ]);
         LoanRepayment::create([
             'loan_id' => $loan->id,
-            'amount' => 875.00,
-            'principal_paid' => 833.33,
-            'interest_paid' => 41.67,
-            'remaining_balance' => 3500.00,
+            'amount' => 875000.00,
+            'principal_paid' => 833333.33,
+            'interest_paid' => 41666.67,
+            'remaining_balance' => 3500000.00,
             'payment_date' => Carbon::now()->subDays(5),
             'status' => 'completed',
         ]);
@@ -431,14 +431,14 @@ class DatabaseSeeder extends Seeder
         Notification::create([
             'user_id' => $john->id,
             'title' => 'High-Value Transfer Under Review',
-            'message' => 'Your transfer of $15,000.00 is currently queued for compliance officer/admin approval.',
+            'message' => 'Your transfer of FRW 15,000,000.00 is currently queued for compliance officer/admin approval.',
             'notification_type' => 'warning',
             'is_read' => false,
         ]);
         Notification::create([
             'user_id' => $jane->id,
             'title' => 'Incoming Funds Received',
-            'message' => 'You received $2,500.00 from James Carter (CHK-10000001).',
+            'message' => 'You received FRW 2,500,000.00 from James Carter (CHK-10000001).',
             'notification_type' => 'success',
             'is_read' => false,
         ]);
@@ -460,7 +460,7 @@ class DatabaseSeeder extends Seeder
             'entity_id' => $tx2->id,
             'ip_address' => '127.0.0.1',
             'user_agent' => 'Mozilla/5.0',
-            'description' => 'Peer transfer of $2,500.00 initiated from CHK-10000001 to CHK-10000002 (James Carter → Jane Smith).',
+            'description' => 'Peer transfer of FRW 2,500,000.00 initiated from CHK-10000001 to CHK-10000002 (James Carter → Jane Smith).',
         ]);
     }
 }

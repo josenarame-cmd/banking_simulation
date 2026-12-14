@@ -70,7 +70,7 @@ class TransferController extends Controller
 
             $message = $tx->requires_approval
                 ? "Transfer initiated! Exceeds approval threshold and is pending review by banking authorities."
-                : "Transfer of \${$request->amount} successfully executed.";
+                : "Transfer of FRW {$request->amount} successfully executed.";
 
             return response()->json([
                 'status' => 'success',

@@ -20,8 +20,10 @@ import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 
 import api from '../../api/client';
+import { useLanguage } from '../../context/LanguageContext';
 
 export default function FraudAlertsPage() {
+    const { t, language } = useLanguage();
     const [alerts, setAlerts] = useState([]);
     const [loading, setLoading] = useState(true);
 
@@ -46,14 +48,14 @@ export default function FraudAlertsPage() {
             <Box display="flex" justifyContent="space-between" alignItems="center" mb={4}>
                 <Box>
                     <Typography variant="h4" fontWeight={800} gutterBottom>
-                        Fraud Monitoring & Anomaly Detection
+                        {t('fraud.title')}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
-                        Heuristic analysis engine detecting velocity violations, credential brute-force, and high-risk movements.
+                        {t('fraud.subtitle')}
                     </Typography>
                 </Box>
                 <Button variant="outlined" onClick={loadAlerts}>
-                    Re-scan Alerts
+                    {t('fraud.rescan')}
                 </Button>
             </Box>
 
@@ -62,9 +64,9 @@ export default function FraudAlertsPage() {
             ) : alerts.length === 0 ? (
                 <Card sx={{ p: 5, textAlign: 'center', borderRadius: 3 }}>
                     <CheckCircleOutlineIcon color="success" sx={{ fontSize: 64, mb: 2 }} />
-                    <Typography variant="h5" fontWeight={700}>All Systems Normal</Typography>
+                    <Typography variant="h5" fontWeight={700}>{t('fraud.allNormal')}</Typography>
                     <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-                        No suspicious transfer velocity, brute-force login patterns, or unauthorized activities detected.
+                        {t('fraud.noAlerts')}
                     </Typography>
                 </Card>
             ) : (
@@ -95,10 +97,10 @@ export default function FraudAlertsPage() {
 
                                 <Box display="flex" justifyContent="space-between" alignItems="center">
                                     <Typography variant="caption" color="text.secondary" fontFamily="monospace">
-                                        Target: {al.entity}
+                                        {t('fraud.target')}: {al.entity}
                                     </Typography>
                                     <Typography variant="caption" color="text.secondary">
-                                        Flagged: {new Date(al.timestamp).toLocaleString()}
+                                        {t('fraud.flagged')}: {new Date(al.timestamp).toLocaleString(language === 'rw' ? 'rw-RW' : language === 'fr' ? 'fr-FR' : 'en-US')}
                                     </Typography>
                                 </Box>
                             </Card>

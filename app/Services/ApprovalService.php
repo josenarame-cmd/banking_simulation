@@ -16,48 +16,72 @@ class ApprovalService
      */
     public static function approve(Approval $approval, User $approver, ?string $notes = null): Transaction
     {
-        $tx = $approval->transaction;
-
-        if ($tx->status !== 'requires_approval') {
-            throw new Exception("Transaction {$tx->reference} is not currently awaiting approval (status: {$tx->status}).");
+        if (! $approver->isAdmin() && ! $approver->isInstructor()) {
+            throw new Exception('Unauthorized: Only administrators or instructors can review high-value transactions.');
         }
 
-        // Separation of duties rule: Initiator cannot approve own transaction
-        if ($tx->initiated_by === $approver->id) {
-            throw new Exception("Separation of duties violation: You cannot approve a transaction that you initiated.");
-        }
+        $failureMessage = null;
+        $transaction = DB::transaction(function () use ($approval, $approver, $notes, &$failureMessage) {
+            $lockedApproval = Approval::whereKey($approval->id)->lockForUpdate()->firstOrFail();
+            $tx = Transaction::whereKey($lockedApproval->transaction_id)->lockForUpdate()->firstOrFail();
 
-        // Only admin or instructor can approve
-        if (!$approver->isAdmin() && !$approver->isInstructor()) {
-            throw new Exception("Unauthorized: Only administrators or instructors can review high-value transactions.");
-        }
+            if ($tx->status !== 'requires_approval' || $lockedApproval->status !== 'pending') {
+                throw new Exception("Transaction {$tx->reference} is not currently awaiting approval.");
+            }
 
-        return DB::transaction(function () use ($approval, $tx, $approver, $notes) {
-            $fromAccount = BankAccount::where('id', $tx->from_account_id)->lockForUpdate()->first();
-            $toAccount = BankAccount::where('id', $tx->to_account_id)->lockForUpdate()->first();
+            if ((int) $tx->initiated_by === (int) $approver->id) {
+                throw new Exception('Separation of duties violation: You cannot approve a transaction that you initiated.');
+            }
+
+            $accountIds = [$tx->from_account_id, $tx->to_account_id];
+            sort($accountIds);
+            $accounts = BankAccount::whereIn('id', $accountIds)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+            $fromAccount = $accounts->get($tx->from_account_id);
+            $toAccount = $accounts->get($tx->to_account_id);
+
+            if (! $fromAccount || ! $toAccount) {
+                throw new Exception('Source or destination account no longer exists.');
+            }
 
             $totalDeduction = $tx->amount + $tx->fee_amount;
             $minBalance = (float) ($fromAccount->accountType->minimum_balance ?? 0.00);
 
-            if (($fromAccount->balance - $totalDeduction) < $minBalance) {
-                // Reject due to insufficient funds at approval time
-                $approval->update([
+            if (
+                $fromAccount->status !== 'active'
+                || $toAccount->status !== 'active'
+                || ($fromAccount->balance - $totalDeduction) < $minBalance
+            ) {
+                $failureMessage = 'The transfer cannot be approved because an account is inactive or funds are insufficient.';
+                $lockedApproval->update([
                     'approver_id' => $approver->id,
                     'status' => 'rejected',
-                    'notes' => 'Auto-rejected at approval: Source account has insufficient funds to clear transaction.',
+                    'notes' => $failureMessage,
                     'decided_at' => now(),
                 ]);
                 $tx->update(['status' => 'failed']);
 
+                AuditLogService::log(
+                    'TRANSACTION_AUTO_REJECTED',
+                    "Transaction {$tx->reference} failed approval-time account validation.",
+                    'Transaction',
+                    $tx->id,
+                    ['reason' => $failureMessage],
+                    $approver->id
+                );
+
                 NotificationService::send(
                     $tx->initiated_by,
-                    'Transfer Failed (Insufficient Funds)',
-                    "Your high-value transfer of \${$tx->amount} could not be approved due to insufficient funds in {$fromAccount->account_number}.",
+                    'Transfer Failed',
+                    "Your high-value transfer of FRW {$tx->amount} could not be approved: {$failureMessage}",
                     'danger',
                     ['transaction_id' => $tx->id]
                 );
 
-                throw new Exception("Source account now has insufficient funds to settle this transfer.");
+                return $tx->fresh();
             }
 
             // Execute the approved transfer!
@@ -105,7 +129,7 @@ class ApprovalService
             LedgerService::postEntries($tx, $entries);
 
             // Update approval and transaction status
-            $approval->update([
+            $lockedApproval->update([
                 'approver_id' => $approver->id,
                 'status' => 'approved',
                 'notes' => $notes ?: 'Approved by authorized officer.',
@@ -116,7 +140,7 @@ class ApprovalService
 
             AuditLogService::log(
                 'TRANSACTION_APPROVED',
-                "Transaction {$tx->reference} of \${$tx->amount} approved by {$approver->name}.",
+                "Transaction {$tx->reference} of FRW {$tx->amount} approved by {$approver->name}.",
                 'Transaction',
                 $tx->id,
                 ['approved_by' => $approver->name, 'notes' => $notes],
@@ -126,7 +150,7 @@ class ApprovalService
             NotificationService::send(
                 $tx->initiated_by,
                 'High-Value Transfer Approved',
-                "Your transfer of \${$tx->amount} (Ref: {$tx->reference}) has been approved and successfully executed.",
+                "Your transfer of FRW {$tx->amount} (Ref: {$tx->reference}) has been approved and successfully executed.",
                 'success',
                 ['transaction_id' => $tx->id, 'reference' => $tx->reference]
             );
@@ -134,13 +158,19 @@ class ApprovalService
             NotificationService::send(
                 $toAccount->user_id,
                 'Incoming Funds Received',
-                "You received \${$tx->amount} into {$toAccount->account_number} (Ref: {$tx->reference}).",
+                "You received FRW {$tx->amount} into {$toAccount->account_number} (Ref: {$tx->reference}).",
                 'success',
                 ['transaction_id' => $tx->id, 'reference' => $tx->reference]
             );
 
             return $tx;
         });
+
+        if ($failureMessage !== null) {
+            throw new Exception($failureMessage);
+        }
+
+        return $transaction;
     }
 
     /**
@@ -148,43 +178,48 @@ class ApprovalService
      */
     public static function reject(Approval $approval, User $approver, string $reason): Transaction
     {
-        $tx = $approval->transaction;
-
-        if ($tx->status !== 'requires_approval') {
-            throw new Exception("Transaction {$tx->reference} is not awaiting approval.");
+        if (! $approver->isAdmin() && ! $approver->isInstructor()) {
+            throw new Exception('Unauthorized: Only administrators or instructors can reject high-value transactions.');
         }
 
-        if ($tx->initiated_by === $approver->id) {
-            throw new Exception("Separation of duties: You cannot review a transaction that you initiated.");
-        }
+        return DB::transaction(function () use ($approval, $approver, $reason) {
+            $lockedApproval = Approval::whereKey($approval->id)->lockForUpdate()->firstOrFail();
+            $tx = Transaction::whereKey($lockedApproval->transaction_id)->lockForUpdate()->firstOrFail();
 
-        $approval->update([
-            'approver_id' => $approver->id,
-            'status' => 'rejected',
-            'notes' => $reason,
-            'decided_at' => now(),
-        ]);
+            if ($tx->status !== 'requires_approval' || $lockedApproval->status !== 'pending') {
+                throw new Exception("Transaction {$tx->reference} is not awaiting approval.");
+            }
 
-        $tx->update(['status' => 'rejected']);
+            if ((int) $tx->initiated_by === (int) $approver->id) {
+                throw new Exception('Separation of duties: You cannot review a transaction that you initiated.');
+            }
 
-        AuditLogService::log(
-            'TRANSACTION_REJECTED',
-            "Transaction {$tx->reference} rejected by {$approver->name}. Reason: {$reason}",
-            'Transaction',
-            $tx->id,
-            ['reason' => $reason],
-            $approver->id
-        );
+            $lockedApproval->update([
+                'approver_id' => $approver->id,
+                'status' => 'rejected',
+                'notes' => $reason,
+                'decided_at' => now(),
+            ]);
+            $tx->update(['status' => 'rejected']);
 
-        NotificationService::send(
-            $tx->initiated_by,
-            'Transfer Request Rejected',
-            "Your transfer request of \${$tx->amount} (Ref: {$tx->reference}) was rejected. Reason: {$reason}",
-            'danger',
-            ['transaction_id' => $tx->id]
-        );
+            AuditLogService::log(
+                'TRANSACTION_REJECTED',
+                "Transaction {$tx->reference} rejected by {$approver->name}. Reason: {$reason}",
+                'Transaction',
+                $tx->id,
+                ['reason' => $reason],
+                $approver->id
+            );
 
-        return $tx;
+            NotificationService::send(
+                $tx->initiated_by,
+                'Transfer Request Rejected',
+                "Your transfer request of FRW {$tx->amount} (Ref: {$tx->reference}) was rejected. Reason: {$reason}",
+                'danger',
+                ['transaction_id' => $tx->id]
+            );
+
+            return $tx;
+        });
     }
 }
-

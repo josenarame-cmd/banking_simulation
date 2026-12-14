@@ -129,7 +129,7 @@ class InterestService
                 NotificationService::send(
                     $account->user_id,
                     'Interest Credited',
-                    "Interest of \${$interestAmount} credited to {$account->account_name} ({$account->account_number}) for {$period}.",
+                    "Interest of FRW {$interestAmount} credited to {$account->account_name} ({$account->account_number}) for {$period}.",
                     'success',
                     ['transaction_id' => $tx->id, 'amount' => $interestAmount]
                 );
@@ -141,7 +141,7 @@ class InterestService
 
         AuditLogService::log(
             'INTEREST_BATCH_PROCESSED',
-            "Interest batch processed for period {$period}. Accounts credited: {$creditedCount}, Total: \${$totalCredited}.",
+            "Interest batch processed for period {$period}. Accounts credited: {$creditedCount}, Total: FRW {$totalCredited}.",
             'InterestCalculation',
             null,
             ['period' => $period, 'credited_count' => $creditedCount, 'total_amount' => $totalCredited],

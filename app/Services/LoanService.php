@@ -26,15 +26,15 @@ class LoanService
         ?string $documentPath = null
     ): Loan {
         if ($principalAmount <= 0) {
-            throw new Exception("Requested loan amount must be greater than zero.");
+            throw new Exception('Requested loan amount must be greater than zero.');
         }
 
         if ($termMonths < 1 || $termMonths > 60) {
-            throw new Exception("Loan term must be between 1 and 60 months.");
+            throw new Exception('Loan term must be between 1 and 60 months.');
         }
 
         if ($receivingAccount->user_id !== $user->id) {
-            throw new Exception("Receiving account must belong to you.");
+            throw new Exception('Receiving account must belong to you.');
         }
 
         if ($receivingAccount->status !== 'active') {
@@ -65,7 +65,7 @@ class LoanService
 
         AuditLogService::log(
             'LOAN_APPLICATION_SUBMITTED',
-            "Loan application of \${$principalAmount} submitted by {$user->name} for {$termMonths} months.",
+            "Loan application of FRW {$principalAmount} submitted by {$user->name} for {$termMonths} months.",
             'Loan',
             $loan->id,
             $loan->toArray(),
@@ -75,7 +75,7 @@ class LoanService
         NotificationService::send(
             $user->id,
             'Loan Application Submitted',
-            "Your loan application for \${$principalAmount} has been received and is pending administrative review.",
+            "Your loan application for FRW {$principalAmount} has been received and is pending administrative review.",
             'info',
             ['loan_id' => $loan->id]
         );
@@ -93,12 +93,8 @@ class LoanService
         ?float $approvedRate = null,
         ?int $approvedTerm = null
     ): Loan {
-        if ($loan->status !== 'pending') {
-            throw new Exception("Only pending loans can be approved (current status: {$loan->status}).");
-        }
-
-        if (!$approver->isAdmin()) {
-            throw new Exception("Unauthorized: Only administrators have permission to approve and disburse loans.");
+        if (! $approver->isAdmin()) {
+            throw new Exception('Unauthorized: Only administrators have permission to approve and disburse loans.');
         }
 
         $principal = $approvedPrincipal ?? (float) $loan->principal_amount;
@@ -109,10 +105,18 @@ class LoanService
         $totalPayable = round($principal + $totalInterest, 2);
 
         return DB::transaction(function () use ($loan, $approver, $principal, $rate, $term, $totalInterest, $totalPayable) {
-            $account = BankAccount::where('id', $loan->account_id)->lockForUpdate()->first();
+            $lockedLoan = Loan::whereKey($loan->id)->lockForUpdate()->firstOrFail();
+            if ($lockedLoan->status !== 'pending') {
+                throw new Exception("Only pending loans can be approved (current status: {$lockedLoan->status}).");
+            }
+
+            $account = BankAccount::whereKey($lockedLoan->account_id)->lockForUpdate()->firstOrFail();
+            if ($account->status !== 'active' || (int) $account->user_id !== (int) $lockedLoan->user_id) {
+                throw new Exception('The loan receiving account is inactive or does not belong to the applicant.');
+            }
 
             // 1. Update Loan record
-            $loan->update([
+            $lockedLoan->update([
                 'principal_amount' => $principal,
                 'interest_rate' => $rate,
                 'term_months' => $term,
@@ -131,7 +135,7 @@ class LoanService
             for ($i = 1; $i <= $term; $i++) {
                 $dueDate = Carbon::now()->addMonths($i)->format('Y-m-d');
                 LoanSchedule::create([
-                    'loan_id' => $loan->id,
+                    'loan_id' => $lockedLoan->id,
                     'installment_number' => $i,
                     'due_date' => $dueDate,
                     'principal_amount' => $monthlyPrincipal,
@@ -151,7 +155,7 @@ class LoanService
                 'transaction_type' => 'loan_disbursement',
                 'amount' => $principal,
                 'fee_amount' => 0.00,
-                'description' => "Loan #{$loan->id} disbursement of \${$principal} ({$term} months @ {$rate}%)",
+                'description' => "Loan #{$lockedLoan->id} disbursement of FRW {$principal} ({$term} months @ {$rate}%)",
                 'status' => 'completed',
                 'initiated_by' => $approver->id,
             ]);
@@ -176,27 +180,27 @@ class LoanService
                     'debit' => 0.00,
                     'credit' => $principal,
                     'balance_after' => $account->balance,
-                ]
+                ],
             ]);
 
             AuditLogService::log(
                 'LOAN_APPROVED_DISBURSED',
-                "Loan #{$loan->id} approved and \${$principal} disbursed to {$account->account_number}.",
+                "Loan #{$lockedLoan->id} approved and FRW {$principal} disbursed to {$account->account_number}.",
                 'Loan',
-                $loan->id,
+                $lockedLoan->id,
                 ['principal' => $principal, 'term' => $term, 'rate' => $rate],
                 $approver->id
             );
 
             NotificationService::send(
-                $loan->user_id,
+                $lockedLoan->user_id,
                 'Loan Approved and Disbursed!',
-                "Congratulations! Your loan of \${$principal} has been approved and disbursed directly into your account {$account->account_number}.",
+                "Congratulations! Your loan of FRW {$principal} has been approved and disbursed directly into your account {$account->account_number}.",
                 'success',
-                ['loan_id' => $loan->id, 'transaction_id' => $tx->id]
+                ['loan_id' => $lockedLoan->id, 'transaction_id' => $tx->id]
             );
 
-            return $loan->fresh(['schedules']);
+            return $lockedLoan->fresh(['schedules']);
         });
     }
 
@@ -205,39 +209,42 @@ class LoanService
      */
     public static function reject(Loan $loan, User $approver, string $reason): Loan
     {
-        if (!$approver->isAdmin()) {
-            throw new Exception("Unauthorized: Only administrators have permission to reject loans.");
+        if (! $approver->isAdmin()) {
+            throw new Exception('Unauthorized: Only administrators have permission to reject loans.');
         }
 
-        if ($loan->status !== 'pending') {
-            throw new Exception("Only pending loans can be rejected.");
-        }
+        return DB::transaction(function () use ($loan, $approver, $reason) {
+            $lockedLoan = Loan::whereKey($loan->id)->lockForUpdate()->firstOrFail();
+            if ($lockedLoan->status !== 'pending') {
+                throw new Exception('Only pending loans can be rejected.');
+            }
 
-        $loan->update([
-            'status' => 'rejected',
-            'rejection_reason' => $reason,
-            'approved_by' => $approver->id,
-            'approved_at' => now(),
-        ]);
+            $lockedLoan->update([
+                'status' => 'rejected',
+                'rejection_reason' => $reason,
+                'approved_by' => $approver->id,
+                'rejected_at' => now(),
+            ]);
 
-        AuditLogService::log(
-            'LOAN_REJECTED',
-            "Loan #{$loan->id} rejected by {$approver->name}. Reason: {$reason}",
-            'Loan',
-            $loan->id,
-            ['reason' => $reason],
-            $approver->id
-        );
+            AuditLogService::log(
+                'LOAN_REJECTED',
+                "Loan #{$lockedLoan->id} rejected by {$approver->name}. Reason: {$reason}",
+                'Loan',
+                $lockedLoan->id,
+                ['reason' => $reason],
+                $approver->id
+            );
 
-        NotificationService::send(
-            $loan->user_id,
-            'Loan Application Rejected',
-            "Your loan application for \${$loan->principal_amount} was not approved. Reason: {$reason}",
-            'danger',
-            ['loan_id' => $loan->id]
-        );
+            NotificationService::send(
+                $lockedLoan->user_id,
+                'Loan Application Rejected',
+                "Your loan application for FRW {$lockedLoan->principal_amount} was not approved. Reason: {$reason}",
+                'danger',
+                ['loan_id' => $lockedLoan->id]
+            );
 
-        return $loan;
+            return $lockedLoan->fresh();
+        });
     }
 
     /**
@@ -249,22 +256,41 @@ class LoanService
             throw new Exception("Cannot process repayment for loan with status '{$loan->status}'.");
         }
 
+        $amount = round($amount, 2);
         if ($amount <= 0) {
-            throw new Exception("Repayment amount must be greater than zero.");
+            throw new Exception('Repayment amount must be greater than zero.');
         }
 
         $account = $loan->account;
-        if ($account->balance < $amount) {
-            throw new Exception("Insufficient balance in account {$account->account_number} (\${$account->balance}) to pay \${$amount}.");
+        if (! $account) {
+            throw new Exception('Loan receiving account could not be found.');
         }
 
         return DB::transaction(function () use ($loan, $amount, $payer, $account) {
-            $lockedAccount = BankAccount::where('id', $account->id)->lockForUpdate()->first();
-            $lockedLoan = Loan::where('id', $loan->id)->lockForUpdate()->first();
+            $lockedAccount = BankAccount::whereKey($account->id)->lockForUpdate()->firstOrFail();
+            $lockedLoan = Loan::whereKey($loan->id)->lockForUpdate()->firstOrFail();
+
+            if ($lockedLoan->status !== 'active') {
+                throw new Exception("Cannot process repayment for loan with status '{$lockedLoan->status}'.");
+            }
+            if (! $payer->isAdmin() && ! $payer->isInstructor() && (int) $lockedLoan->user_id !== (int) $payer->id) {
+                throw new Exception('Unauthorized to repay this loan.');
+            }
+            if ($lockedAccount->status !== 'active') {
+                throw new Exception("Cannot repay from {$lockedAccount->status} account {$lockedAccount->account_number}.");
+            }
+
+            $outstandingBalance = round((float) $lockedLoan->remaining_balance, 2);
+            if ($amount > $outstandingBalance) {
+                throw new Exception("Repayment amount FRW {$amount} exceeds the outstanding loan balance of FRW {$outstandingBalance}.");
+            }
+            if ((float) $lockedAccount->balance < $amount) {
+                throw new Exception("Insufficient balance in account {$lockedAccount->account_number} (FRW {$lockedAccount->balance}) to pay FRW {$amount}.");
+            }
 
             // Find pending schedules to satisfy
             $pendingSchedules = LoanSchedule::where('loan_id', $lockedLoan->id)
-                ->whereIn('status', ['pending', 'partially_paid'])
+                ->whereIn('status', ['pending', 'partially_paid', 'overdue'])
                 ->orderBy('installment_number')
                 ->get();
 
@@ -274,7 +300,9 @@ class LoanService
             $targetScheduleId = null;
 
             foreach ($pendingSchedules as $sch) {
-                if ($remainingToAllocate <= 0) break;
+                if ($remainingToAllocate <= 0) {
+                    break;
+                }
 
                 $dueForThisSchedule = $sch->total_amount - $sch->paid_amount;
                 $targetScheduleId = $sch->id;
@@ -349,7 +377,7 @@ class LoanService
                     'debit' => 0.00,
                     'credit' => $amount,
                     'balance_after' => $amount,
-                ]
+                ],
             ]);
 
             $repayment = LoanRepayment::create([
@@ -366,7 +394,7 @@ class LoanService
 
             AuditLogService::log(
                 'LOAN_REPAYMENT_PROCESSED',
-                "Loan #{$lockedLoan->id} received repayment of \${$amount}. Outstanding balance: \${$lockedLoan->remaining_balance}.",
+                "Loan #{$lockedLoan->id} received repayment of FRW {$amount}. Outstanding balance: FRW {$lockedLoan->remaining_balance}.",
                 'LoanRepayment',
                 $repayment->id,
                 ['amount' => $amount, 'remaining' => $lockedLoan->remaining_balance],
@@ -376,7 +404,7 @@ class LoanService
             NotificationService::send(
                 $lockedLoan->user_id,
                 'Loan Repayment Confirmed',
-                "Repayment of \${$amount} for Loan #{$lockedLoan->id} successful. Remaining balance: \${$lockedLoan->remaining_balance}.",
+                "Repayment of FRW {$amount} for Loan #{$lockedLoan->id} successful. Remaining balance: FRW {$lockedLoan->remaining_balance}.",
                 'success',
                 ['loan_id' => $lockedLoan->id, 'transaction_id' => $tx->id]
             );
@@ -385,4 +413,3 @@ class LoanService
         });
     }
 }
-

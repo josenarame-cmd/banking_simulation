@@ -15,7 +15,7 @@ return new class extends Migration
             $table->string('account_number', 30)->unique()->index();
             $table->string('account_name');
             $table->string('account_type', 50); // denormalized: checking, savings, fixed_deposit
-            $table->string('currency', 10)->default('USD');
+            $table->string('currency', 10)->default('FRW');
             $table->decimal('balance', 15, 2)->default(0.00);
             $table->enum('status', ['active', 'blocked', 'closed', 'inactive'])->default('active')->index();
             $table->timestamp('opened_at')->useCurrent();

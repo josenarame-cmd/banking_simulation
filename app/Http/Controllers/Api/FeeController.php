@@ -64,7 +64,7 @@ class FeeController extends Controller
 
             return response()->json([
                 'status' => 'success',
-                'message' => "Fee of \${$fee->amount} applied to account {$account->account_number}.",
+                'message' => "Fee of FRW {$fee->amount} applied to account {$account->account_number}.",
                 'fee' => $fee->load(['account', 'transaction']),
             ], 201);
         } catch (Exception $e) {
@@ -82,7 +82,7 @@ class FeeController extends Controller
 
             return response()->json([
                 'status' => 'success',
-                'message' => "Monthly maintenance fee run completed. Processed: {$result['processed']}, Total Collected: \${$result['total_collected']}.",
+                'message' => "Monthly maintenance fee run completed. Processed: {$result['processed']}, Total Collected: FRW {$result['total_collected']}.",
                 'result' => $result,
             ]);
         } catch (Exception $e) {

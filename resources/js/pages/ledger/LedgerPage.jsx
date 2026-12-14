@@ -27,9 +27,11 @@ import FileDownloadIcon from '@mui/icons-material/FileDownload';
 
 import StatusBadge from '../../components/StatusBadge';
 import api, { downloadCsv } from '../../api/client';
+import { useLanguage } from '../../context/LanguageContext';
 
 export default function LedgerPage() {
     const navigate = useNavigate();
+    const { t } = useLanguage();
 
     const [entries, setEntries] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -80,10 +82,10 @@ export default function LedgerPage() {
             <Box display="flex" justifyContent="space-between" alignItems="center" mb={4}>
                 <Box>
                     <Typography variant="h4" fontWeight={800} gutterBottom>
-                        Central Double-Entry General Ledger
+                        {t('ledger.centralTitle')}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
-                        Immutable financial records. Every transaction maintains: Total Debits = Total Credits.
+                        {t('ledger.centralSubtitle')}
                     </Typography>
                 </Box>
                 <Box display="flex" gap={1.5}>
@@ -190,13 +192,13 @@ export default function LedgerPage() {
                                             />
                                         </TableCell>
                                         <TableCell align="right" sx={{ color: 'error.main', fontWeight: e.debit > 0 ? 800 : 400 }}>
-                                            {e.debit > 0 ? `$${Number(e.debit).toLocaleString('en-US', { minimumFractionDigits: 2 })}` : '—'}
+                                            {e.debit > 0 ? `${Number(e.debit).toLocaleString('en-US', { minimumFractionDigits: 2 })} FRW` : '—'}
                                         </TableCell>
                                         <TableCell align="right" sx={{ color: 'success.main', fontWeight: e.credit > 0 ? 800 : 400 }}>
-                                            {e.credit > 0 ? `$${Number(e.credit).toLocaleString('en-US', { minimumFractionDigits: 2 })}` : '—'}
+                                            {e.credit > 0 ? `${Number(e.credit).toLocaleString('en-US', { minimumFractionDigits: 2 })} FRW` : '—'}
                                         </TableCell>
                                         <TableCell align="right" fontWeight={700}>
-                                            ${Number(e.balance_after).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                            {Number(e.balance_after).toLocaleString('en-US', { minimumFractionDigits: 2 })} FRW
                                         </TableCell>
                                         <TableCell sx={{ fontSize: '0.82rem' }}>
                                             {new Date(e.created_at).toLocaleString()}

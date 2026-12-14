@@ -50,6 +50,7 @@ import StatusBadge from '../../components/StatusBadge';
 import ReceiptModal from '../../components/ReceiptModal';
 import api from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 
 import {
     ResponsiveContainer,
@@ -60,8 +61,16 @@ import {
     Legend
 } from 'recharts';
 
+function formatType(raw = '') {
+    return raw.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+}
+function getTypeCode(raw = '') {
+    return raw.toLowerCase();
+}
+
 export default function UserDashboard() {
     const { user, isAdmin, isInstructor, loading: authLoading } = useAuth();
+    const { t, formatCurrency } = useLanguage();
     const navigate = useNavigate();
 
     const [data, setData] = useState(null);
@@ -131,31 +140,23 @@ export default function UserDashboard() {
     const handleDeposit = async () => {
         setModalError('');
         setModalSuccess('');
-
         const amt = parseFloat(amount);
-        if (isNaN(amt) || amt <= 0) {
-            setModalError('Please enter a valid deposit amount greater than zero.');
-            return;
-        }
-        if (!selectedAccountId) {
-            setModalError('Please select a destination account.');
-            return;
-        }
-
+        if (isNaN(amt) || amt <= 0) { setModalError(t('userDash.invalidAmount')); return; }
+        if (!selectedAccountId) { setModalError(t('userDash.selectAccount')); return; }
         setActionLoading(true);
         try {
             await api.post('/transactions/deposit', {
                 account_id: selectedAccountId,
                 amount: amt,
-                description: description || 'Simulated Cash Deposit',
+                description: description || t('userDash.depositDesc'),
             });
-            setModalSuccess('Deposit processed successfully!');
+            setModalSuccess(t('userDash.depositSuccess'));
             setAmount('');
             setDescription('');
             await loadDashboard();
             setTimeout(() => setDepositOpen(false), 1200);
         } catch (err) {
-            setModalError(err.response?.data?.message || 'Deposit failed.');
+            setModalError(err.response?.data?.message || t('userDash.depositFailed'));
         } finally {
             setActionLoading(false);
         }
@@ -164,31 +165,23 @@ export default function UserDashboard() {
     const handleWithdraw = async () => {
         setModalError('');
         setModalSuccess('');
-
         const amt = parseFloat(amount);
-        if (isNaN(amt) || amt <= 0) {
-            setModalError('Please enter a valid withdrawal amount greater than zero.');
-            return;
-        }
-        if (!selectedAccountId) {
-            setModalError('Please select a source account.');
-            return;
-        }
-
+        if (isNaN(amt) || amt <= 0) { setModalError(t('userDash.invalidAmount')); return; }
+        if (!selectedAccountId) { setModalError(t('userDash.selectAccount')); return; }
         setActionLoading(true);
         try {
             await api.post('/transactions/withdraw', {
                 account_id: selectedAccountId,
                 amount: amt,
-                description: description || 'Simulated Cash Withdrawal',
+                description: description || t('userDash.withdrawDesc'),
             });
-            setModalSuccess('Withdrawal completed successfully!');
+            setModalSuccess(t('userDash.withdrawSuccess'));
             setAmount('');
             setDescription('');
             await loadDashboard();
             setTimeout(() => setWithdrawOpen(false), 1200);
         } catch (err) {
-            setModalError(err.response?.data?.message || 'Withdrawal failed.');
+            setModalError(err.response?.data?.message || t('userDash.withdrawFailed'));
         } finally {
             setActionLoading(false);
         }
@@ -197,43 +190,25 @@ export default function UserDashboard() {
     const handleCreateAccount = async () => {
         setModalError('');
         setModalSuccess('');
-
-        if (!newAccountTypeId) {
-            setModalError('Please select an account type.');
-            return;
-        }
-
+        if (!newAccountTypeId) { setModalError(t('userDash.selectAccountType')); return; }
         setActionLoading(true);
         try {
-            await api.post('/accounts', {
+            const res = await api.post('/accounts', {
                 account_type_id: newAccountTypeId,
-                account_name: newAccountName,
+                account_name: newAccountName || undefined,
                 initial_deposit: parseFloat(amount) || 0,
             });
-            setModalSuccess('New account opened successfully!');
-            setAmount('');
-            setNewAccountName('');
+            setModalSuccess(t('userDash.accountCreated'));
             await loadDashboard();
             setTimeout(() => setAccountOpen(false), 1200);
         } catch (err) {
-            setModalError(err.response?.data?.message || 'Failed to open account.');
+            setModalError(err.response?.data?.message || t('userDash.accountFailed'));
         } finally {
             setActionLoading(false);
         }
     };
 
-    const formatType = (val) => {
-        if (!val) return 'N/A';
-        const str = typeof val === 'object' ? (val.code || val.name || '') : String(val);
-        return str.replace(/_/g, ' ').toUpperCase() || 'N/A';
-    };
-
-    const getTypeCode = (val) => {
-        if (!val) return '';
-        return (typeof val === 'object' ? (val.code || val.name || '') : String(val)).toLowerCase();
-    };
-
-    if (loading) {
+    if (loading || authLoading) {
         return (
             <Box display="flex" justifyContent="center" alignItems="center" minHeight="60vh">
                 <CircularProgress />
@@ -243,7 +218,8 @@ export default function UserDashboard() {
 
     return (
         <Container maxWidth="xl" sx={{ py: 3 }}>
-            {/* Staff Navigation Hint */}
+
+            {/* Staff Banner */}
             {isStaff && (
                 <Alert
                     severity="info"
@@ -256,15 +232,15 @@ export default function UserDashboard() {
                             component={RouterLink}
                             to={isAdmin ? '/admin/dashboard' : '/instructor/dashboard'}
                         >
-                            Open {isAdmin ? 'Admin Overview' : 'Officer Dashboard'}
+                            {isAdmin ? t('userDash.openAdminOverview') : t('userDash.openOfficerDash')}
                         </Button>
                     }
                 >
-                    You are viewing personal banking operations. To manage users, review audit trails, or supervise student accounts, visit the administrative dashboard.
+                    {t('userDash.staffBanner')}
                 </Alert>
             )}
 
-            {/* Unverified Email Warning Alert */}
+            {/* Unverified Email Warning */}
             {!user?.email_verified_at && (
                 <Alert
                     severity="warning"
@@ -277,11 +253,11 @@ export default function UserDashboard() {
                             to="/profile"
                             sx={{ fontWeight: 700 }}
                         >
-                            Verify Email
+                            {t('userDash.verifyEmail')}
                         </Button>
                     }
                 >
-                    Your email address (<strong>{user?.email}</strong>) is currently unverified. Please verify your email to ensure maximum security clearance.
+                    {t('userDash.emailUnverified', { email: user?.email })}
                 </Alert>
             )}
 
@@ -289,42 +265,24 @@ export default function UserDashboard() {
             <Box display="flex" flexDirection={{ xs: 'column', md: 'row' }} justifyContent="space-between" alignItems={{ xs: 'flex-start', md: 'center' }} mb={4} gap={2}>
                 <Box>
                     <Typography variant="h4" fontWeight={800} gutterBottom>
-                        Welcome back, {user?.name}! 👋
+                        {t('userDash.welcomeBack')} {user?.name}! 👋
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
-                        Here is an overview of your simulated bank accounts and latest movements.
+                        {t('userDash.subtitle')}
                     </Typography>
                 </Box>
                 <Stack direction="row" spacing={1.5} flexWrap="wrap">
-                    <Button
-                        variant="contained"
-                        color="primary"
-                        startIcon={<SendIcon />}
-                        onClick={() => navigate('/transfers')}
-                    >
-                        Send Transfer
+                    <Button variant="contained" color="primary" startIcon={<SendIcon />} onClick={() => navigate('/transfers')}>
+                        {t('userDash.sendTransfer')}
                     </Button>
-                    <Button
-                        variant="outlined"
-                        startIcon={<ArrowDownwardIcon />}
-                        onClick={() => { resetModalForm(); setDepositOpen(true); }}
-                    >
-                        Deposit
+                    <Button variant="outlined" startIcon={<ArrowDownwardIcon />} onClick={() => { resetModalForm(); setDepositOpen(true); }}>
+                        {t('userDash.deposit')}
                     </Button>
-                    <Button
-                        variant="outlined"
-                        startIcon={<ArrowUpwardIcon />}
-                        onClick={() => { resetModalForm(); setWithdrawOpen(true); }}
-                    >
-                        Withdraw
+                    <Button variant="outlined" startIcon={<ArrowUpwardIcon />} onClick={() => { resetModalForm(); setWithdrawOpen(true); }}>
+                        {t('userDash.withdraw')}
                     </Button>
-                    <Button
-                        variant="outlined"
-                        color="secondary"
-                        startIcon={<AddCircleOutlineIcon />}
-                        onClick={() => { resetModalForm(); setAccountOpen(true); }}
-                    >
-                        Open Account
+                    <Button variant="outlined" color="secondary" startIcon={<AddCircleOutlineIcon />} onClick={() => { resetModalForm(); setAccountOpen(true); }}>
+                        {t('userDash.openAccount')}
                     </Button>
                 </Stack>
             </Box>
@@ -333,92 +291,92 @@ export default function UserDashboard() {
             <Grid container spacing={2.5} mb={3}>
                 <Grid item xs={12} sm={6} md={3}>
                     <StatCard
-                        title="Total Available Funds"
-                        value={`$${Number(data?.summary?.total_balance || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}`}
+                        title={t('dashboard.totalBalance')}
+                        value={formatCurrency(data?.summary?.total_balance || 0)}
                         icon={<AccountBalanceWalletIcon />}
                         color="primary"
-                        subtitle={`Across ${data?.summary?.accounts_count || 0} accounts`}
+                        subtitle={`${t('common.account')}: ${data?.summary?.accounts_count || 0}`}
                     />
                 </Grid>
                 <Grid item xs={12} sm={6} md={3}>
                     <StatCard
-                        title="Simulated Bank Accounts"
+                        title={t('dashboard.activeAccounts')}
                         value={data?.summary?.accounts_count || 0}
                         icon={<AccountBalanceIcon />}
                         color="secondary"
-                        subtitle="Checking, Savings, Fixed Term"
+                        subtitle={t('userDash.accountTypes')}
                     />
                 </Grid>
                 <Grid item xs={12} sm={6} md={3}>
                     <StatCard
-                        title="Active Loan Debt"
-                        value={`$${Number(data?.summary?.total_loan_debt || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}`}
+                        title={t('userDash.activeLoanDebt')}
+                        value={formatCurrency(data?.summary?.total_loan_debt || 0)}
                         icon={<MonetizationOnIcon />}
                         color="info"
-                        subtitle={`${data?.summary?.active_loans_count || 0} active loans`}
+                        subtitle={`${data?.summary?.active_loans_count || 0} ${t('userDash.activeLoans')}`}
                     />
                 </Grid>
                 <Grid item xs={12} sm={6} md={3}>
                     <StatCard
-                        title="Scheduled Transfers"
+                        title={t('userDash.scheduledTransfers')}
                         value={data?.summary?.scheduled_transfers_count || 0}
                         icon={<ScheduleIcon />}
                         color="warning"
-                        subtitle="Active recurring transfers"
+                        subtitle={t('userDash.activeRecurring')}
                     />
                 </Grid>
             </Grid>
 
-            {/* Secondary Financial Metrics: Interest, Fees, Pending Approvals, Notifications */}
+            {/* Secondary Financial Metrics */}
             <Grid container spacing={2.5} mb={4}>
                 <Grid item xs={6} md={3}>
                     <StatCard
-                        title="Interest Earned"
-                        value={`+$${Number(data?.summary?.interest_earned || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}`}
+                        title={t('userDash.interestEarned')}
+                        value={`+${formatCurrency(data?.summary?.interest_earned || 0)}`}
                         icon={<TrendingUpIcon />}
                         color="success"
-                        subtitle="Credited savings & CD yield"
+                        subtitle={t('userDash.creditedYield')}
                     />
                 </Grid>
                 <Grid item xs={6} md={3}>
                     <StatCard
-                        title="Recent Fees"
-                        value={`$${Number(data?.summary?.recent_fees || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}`}
+                        title={t('userDash.recentFees')}
+                        value={formatCurrency(data?.summary?.recent_fees || 0)}
                         icon={<PriceCheckIcon />}
                         color="secondary"
-                        subtitle="Maintenance & transfer fees"
+                        subtitle={t('userDash.maintenanceFees')}
                     />
                 </Grid>
                 <Grid item xs={6} md={3}>
                     <StatCard
-                        title="Pending Approvals"
+                        title={t('userDash.pendingApprovals')}
                         value={data?.summary?.pending_approvals || 0}
                         icon={<HourglassEmptyIcon />}
                         color="warning"
-                        subtitle="Awaiting officer review"
+                        subtitle={t('userDash.awaitingReview')}
                     />
                 </Grid>
                 <Grid item xs={6} md={3}>
                     <StatCard
-                        title="Unread Notifications"
+                        title={t('userDash.unreadNotifications')}
                         value={data?.summary?.unread_notifications || 0}
                         icon={<NotificationsActiveIcon />}
                         color="info"
-                        subtitle="Security & transfer alerts"
+                        subtitle={t('userDash.securityAlerts')}
                     />
                 </Grid>
             </Grid>
 
-            {/* Financial Visualizer: Balances by Account Type (Recharts) */}
+            {/* Portfolio Visualizer */}
             {data?.accounts?.length > 0 && (
                 <Grid container spacing={3} mb={4}>
                     <Grid item xs={12} md={5}>
                         <Card sx={{ p: 3, borderRadius: 3, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
                             <Typography variant="h6" fontWeight={800} gutterBottom>
-                                Portfolio Allocation
+                                {t('userDash.portfolioAllocation')}
                             </Typography>
                             <Typography variant="caption" color="text.secondary" sx={{ mb: 2 }}>
-                                Visual distribution of your liquid vs term banking assets
+                                {t('userDash.portfolioSubtitle')}
                             </Typography>
                             <Box sx={{ width: '100%', height: 220 }}>
                                 <ResponsiveContainer width="100%" height="100%">
@@ -428,18 +386,15 @@ export default function UserDashboard() {
                                                 name: formatType(b.account_type),
                                                 value: Number(b.total_balance) || 0
                                             }))}
-                                            cx="50%"
-                                            cy="50%"
-                                            innerRadius={50}
-                                            outerRadius={80}
-                                            paddingAngle={4}
-                                            dataKey="value"
+                                            cx="50%" cy="50%"
+                                            innerRadius={50} outerRadius={80}
+                                            paddingAngle={4} dataKey="value"
                                         >
                                             {['#0284c7', '#10b981', '#f59e0b', '#8b5cf6'].map((color, index) => (
                                                 <Cell key={`cell-${index}`} fill={color} />
                                             ))}
                                         </Pie>
-                                        <RechartsTooltip formatter={(val) => `$${Number(val).toLocaleString()}`} />
+                                        <RechartsTooltip formatter={(val) => `${Number(val).toLocaleString()} FRW`} />
                                         <Legend />
                                     </PieChart>
                                 </ResponsiveContainer>
@@ -449,10 +404,10 @@ export default function UserDashboard() {
                     <Grid item xs={12} md={7}>
                         <Card sx={{ p: 3, borderRadius: 3, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
                             <Typography variant="h6" fontWeight={800} gutterBottom>
-                                Liquid Position & Reserve Breakdown
+                                {t('userDash.liquidPosition')}
                             </Typography>
                             <Typography variant="body2" color="text.secondary" mb={3}>
-                                Total Assets Settled: <strong>${Number(data?.summary?.total_balance || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</strong>
+                                {t('userDash.totalAssetsSettled')}: <strong>{formatCurrency(data?.summary?.total_balance || 0)}</strong>
                             </Typography>
                             <Stack spacing={2}>
                                 {(data?.balances_by_type || []).map((b, idx) => (
@@ -460,11 +415,11 @@ export default function UserDashboard() {
                                         <Box display="flex" alignItems="center" gap={1.5}>
                                             <Chip label={formatType(b.account_type)} size="small" color={idx === 0 ? 'primary' : idx === 1 ? 'success' : 'warning'} sx={{ fontWeight: 700 }} />
                                             <Typography variant="body2" fontWeight={600}>
-                                                {b.count} {b.count === 1 ? 'account' : 'accounts'}
+                                                {b.count} {b.count === 1 ? t('userDash.accountSingular') : t('userDash.accountPlural')}
                                             </Typography>
                                         </Box>
                                         <Typography variant="subtitle1" fontWeight={800} color="primary.main">
-                                            ${Number(b.total_balance).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                            {formatCurrency(b.total_balance)}
                                         </Typography>
                                     </Box>
                                 ))}
@@ -474,9 +429,9 @@ export default function UserDashboard() {
                 </Grid>
             )}
 
-            {/* My Accounts Grid */}
+            {/* My Accounts */}
             <Typography variant="h5" fontWeight={700} mb={2}>
-                My Accounts
+                {t('userDash.myAccounts')}
             </Typography>
             <Grid container spacing={3} mb={4}>
                 {data?.accounts?.length === 0 ? (
@@ -484,17 +439,13 @@ export default function UserDashboard() {
                         <Paper variant="outlined" sx={{ p: 4, textAlign: 'center', borderRadius: 3 }}>
                             <AccountBalanceIcon sx={{ fontSize: 48, color: 'text.secondary', mb: 1 }} />
                             <Typography variant="h6" fontWeight={700} gutterBottom>
-                                No Bank Accounts Opened Yet
+                                {t('userDash.noAccountsTitle')}
                             </Typography>
                             <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                                Open your first Checking, Savings, or Fixed Deposit account to start simulating deposits and transfers.
+                                {t('userDash.noAccountsBody')}
                             </Typography>
-                            <Button
-                                variant="contained"
-                                startIcon={<AddCircleOutlineIcon />}
-                                onClick={() => { resetModalForm(); setAccountOpen(true); }}
-                            >
-                                Open an Account
+                            <Button variant="contained" startIcon={<AddCircleOutlineIcon />} onClick={() => { resetModalForm(); setAccountOpen(true); }}>
+                                {t('userDash.openAccount')}
                             </Button>
                         </Paper>
                     </Grid>
@@ -513,22 +464,18 @@ export default function UserDashboard() {
                                         />
                                         <StatusBadge status={acc.status} />
                                     </Box>
-                                    <Typography variant="subtitle1" fontWeight={700} noWrap>
-                                        {acc.account_name}
-                                    </Typography>
-                                    <Typography variant="body2" color="text.secondary" fontFamily="monospace">
-                                        {acc.account_number}
-                                    </Typography>
+                                    <Typography variant="subtitle1" fontWeight={700} noWrap>{acc.account_name}</Typography>
+                                    <Typography variant="body2" color="text.secondary" fontFamily="monospace">{acc.account_number}</Typography>
                                     <Typography variant="h4" fontWeight={800} color="primary" sx={{ my: 2 }}>
-                                        ${Number(acc.balance).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                        {formatCurrency(acc.balance)}
                                     </Typography>
                                     <Divider sx={{ my: 1.5 }} />
                                     <Box display="flex" justifyContent="space-between" alignItems="center">
                                         <Typography variant="caption" color="text.secondary">
-                                            Interest: {code === 'savings' ? '4.5%' : code === 'fixed_deposit' ? '8.0%' : '0%'}
+                                            {t('userDash.interest')}: {code === 'savings' ? '4.5%' : code === 'fixed_deposit' ? '8.0%' : '0%'}
                                         </Typography>
                                         <Button size="small" onClick={() => navigate(`/accounts/${acc.id}`)}>
-                                            View Statement →
+                                            {t('userDash.viewStatement')} →
                                         </Button>
                                     </Box>
                                 </Card>
@@ -543,52 +490,40 @@ export default function UserDashboard() {
                 <Grid item xs={12} md={8}>
                     <Card sx={{ borderRadius: 3, p: 2 }}>
                         <Box display="flex" justifyContent="space-between" alignItems="center" p={2}>
-                            <Typography variant="h6" fontWeight={700}>
-                                Recent Transactions
-                            </Typography>
-                            <Button size="small" onClick={() => navigate('/transactions')}>
-                                View All
-                            </Button>
+                            <Typography variant="h6" fontWeight={700}>{t('userDash.recentTransactions')}</Typography>
+                            <Button size="small" onClick={() => navigate('/transactions')}>{t('userDash.viewAll')}</Button>
                         </Box>
                         <TableContainer component={Paper} elevation={0}>
                             <Table size="small">
                                 <TableHead>
                                     <TableRow>
-                                        <TableCell>Reference</TableCell>
-                                        <TableCell>Type</TableCell>
-                                        <TableCell align="right">Amount</TableCell>
-                                        <TableCell>Status</TableCell>
-                                        <TableCell>Date</TableCell>
-                                        <TableCell align="right">Receipt</TableCell>
+                                        <TableCell>{t('userDash.reference')}</TableCell>
+                                        <TableCell>{t('userDash.type')}</TableCell>
+                                        <TableCell align="right">{t('common.amount')}</TableCell>
+                                        <TableCell>{t('common.status')}</TableCell>
+                                        <TableCell>{t('common.date')}</TableCell>
+                                        <TableCell align="right">{t('userDash.receipt')}</TableCell>
                                     </TableRow>
                                 </TableHead>
                                 <TableBody>
                                     {data?.recent_transactions?.length === 0 ? (
                                         <TableRow>
                                             <TableCell colSpan={6} align="center" sx={{ py: 3, color: 'text.secondary' }}>
-                                                No transactions recorded yet.
+                                                {t('userDash.noTransactions')}
                                             </TableCell>
                                         </TableRow>
                                     ) : (
                                         data?.recent_transactions?.map((tx) => (
                                             <TableRow key={tx.id} hover>
-                                                <TableCell sx={{ fontFamily: 'monospace', fontWeight: 600 }}>
-                                                    {tx.reference}
-                                                </TableCell>
-                                                <TableCell sx={{ textTransform: 'capitalize' }}>
-                                                    {(tx.transaction_type || '').replace(/_/g, ' ')}
-                                                </TableCell>
-                                                <TableCell align="right" sx={{ fontWeight: 700 }}>
-                                                    ${Number(tx.amount).toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                                                </TableCell>
-                                                <TableCell>
-                                                    <StatusBadge status={tx.status} />
-                                                </TableCell>
+                                                <TableCell sx={{ fontFamily: 'monospace', fontWeight: 600 }}>{tx.reference}</TableCell>
+                                                <TableCell sx={{ textTransform: 'capitalize' }}>{(tx.transaction_type || '').replace(/_/g, ' ')}</TableCell>
+                                                <TableCell align="right" sx={{ fontWeight: 700 }}>{formatCurrency(tx.amount)}</TableCell>
+                                                <TableCell><StatusBadge status={tx.status} /></TableCell>
                                                 <TableCell sx={{ fontSize: '0.8rem', color: 'text.secondary' }}>
                                                     {tx.created_at ? new Date(tx.created_at).toLocaleDateString() : 'N/A'}
                                                 </TableCell>
                                                 <TableCell align="right">
-                                                    <IconButton size="small" onClick={() => setReceiptTx(tx)} title="View Receipt">
+                                                    <IconButton size="small" onClick={() => setReceiptTx(tx)} title={t('userDash.viewReceipt')}>
                                                         <ReceiptIcon fontSize="small" />
                                                     </IconButton>
                                                 </TableCell>
@@ -603,14 +538,12 @@ export default function UserDashboard() {
 
                 <Grid item xs={12} md={4}>
                     <Card sx={{ borderRadius: 3, p: 2 }}>
-                        <Typography variant="h6" fontWeight={700} p={2}>
-                            Upcoming Loan Repayments
-                        </Typography>
+                        <Typography variant="h6" fontWeight={700} p={2}>{t('userDash.upcomingRepayments')}</Typography>
                         {data?.upcoming_installments?.length === 0 ? (
                             <Box p={3} textAlign="center" color="text.secondary">
-                                <Typography variant="body2">No pending installments due.</Typography>
+                                <Typography variant="body2">{t('userDash.noInstallments')}</Typography>
                                 <Button size="small" sx={{ mt: 1 }} onClick={() => navigate('/loans')}>
-                                    Apply for Loan
+                                    {t('userDash.applyLoan')}
                                 </Button>
                             </Box>
                         ) : (
@@ -619,14 +552,14 @@ export default function UserDashboard() {
                                     <Paper key={inst.id} variant="outlined" sx={{ p: 2, borderRadius: 2 }}>
                                         <Box display="flex" justifyContent="space-between" alignItems="center">
                                             <Typography variant="subtitle2" fontWeight={700}>
-                                                Installment #{inst.installment_number}
+                                                {t('userDash.installment')} #{inst.installment_number}
                                             </Typography>
                                             <Typography variant="subtitle2" color="error.main" fontWeight={700}>
-                                                ${Number(inst.total_amount).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                                {formatCurrency(inst.total_amount)}
                                             </Typography>
                                         </Box>
                                         <Typography variant="caption" color="text.secondary">
-                                            Due date: {inst.due_date}
+                                            {t('userDash.dueDate')}: {inst.due_date}
                                         </Typography>
                                     </Paper>
                                 ))}
@@ -638,180 +571,86 @@ export default function UserDashboard() {
 
             {/* Deposit Modal */}
             <Dialog open={depositOpen} onClose={() => setDepositOpen(false)} maxWidth="xs" fullWidth>
-                <DialogTitle fontWeight={700}>Simulated Cash Deposit</DialogTitle>
+                <DialogTitle fontWeight={700}>{t('userDash.depositTitle')}</DialogTitle>
                 <DialogContent dividers>
                     {modalError && <Alert severity="error" sx={{ mb: 2 }}>{modalError}</Alert>}
                     {modalSuccess && <Alert severity="success" sx={{ mb: 2 }}>{modalSuccess}</Alert>}
-
                     {data?.accounts?.length === 0 ? (
-                        <Alert severity="warning" sx={{ mb: 2 }}>
-                            You do not have any open bank accounts to deposit funds into.
-                        </Alert>
+                        <Alert severity="warning" sx={{ mb: 2 }}>{t('userDash.noAccountsToDeposit')}</Alert>
                     ) : (
-                        <TextField
-                            select
-                            fullWidth
-                            label="Destination Account"
-                            value={selectedAccountId}
-                            onChange={(e) => setSelectedAccountId(e.target.value)}
-                            margin="normal"
-                        >
+                        <TextField select fullWidth label={t('userDash.destinationAccount')} value={selectedAccountId} onChange={(e) => setSelectedAccountId(e.target.value)} margin="normal">
                             {data?.accounts?.map((acc) => (
                                 <MenuItem key={acc.id} value={acc.id}>
-                                    {acc.account_number} ({formatType(acc.account_type)}) — ${Number(acc.balance).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                    {acc.account_number} ({formatType(acc.account_type)}) — {formatCurrency(acc.balance)}
                                 </MenuItem>
                             ))}
                         </TextField>
                     )}
-
-                    <TextField
-                        fullWidth
-                        label="Deposit Amount ($)"
-                        type="number"
-                        value={amount}
-                        onChange={(e) => setAmount(e.target.value)}
-                        margin="normal"
-                        inputProps={{ min: "0.01", step: "0.01" }}
-                        required
-                        disabled={data?.accounts?.length === 0}
-                    />
-                    <TextField
-                        fullWidth
-                        label="Description / Source"
-                        value={description}
-                        onChange={(e) => setDescription(e.target.value)}
-                        margin="normal"
-                        placeholder="e.g. Salary deposit, ATM cash"
-                        disabled={data?.accounts?.length === 0}
-                    />
+                    <TextField fullWidth label={`${t('userDash.deposit')} (FRW)`} type="number" value={amount} onChange={(e) => setAmount(e.target.value)} margin="normal" inputProps={{ min: '0.01', step: '0.01' }} required disabled={data?.accounts?.length === 0} />
+                    <TextField fullWidth label={t('userDash.descriptionSource')} value={description} onChange={(e) => setDescription(e.target.value)} margin="normal" placeholder={t('userDash.depositPlaceholder')} disabled={data?.accounts?.length === 0} />
                 </DialogContent>
                 <DialogActions sx={{ p: 2 }}>
-                    <Button onClick={() => setDepositOpen(false)}>Cancel</Button>
-                    <Button
-                        onClick={handleDeposit}
-                        variant="contained"
-                        disabled={actionLoading || data?.accounts?.length === 0}
-                    >
-                        {actionLoading ? <CircularProgress size={20} /> : 'Confirm Deposit'}
+                    <Button onClick={() => setDepositOpen(false)}>{t('common.cancel')}</Button>
+                    <Button onClick={handleDeposit} variant="contained" disabled={actionLoading || data?.accounts?.length === 0}>
+                        {actionLoading ? <CircularProgress size={20} /> : t('userDash.confirmDeposit')}
                     </Button>
                 </DialogActions>
             </Dialog>
 
             {/* Withdraw Modal */}
             <Dialog open={withdrawOpen} onClose={() => setWithdrawOpen(false)} maxWidth="xs" fullWidth>
-                <DialogTitle fontWeight={700}>Simulated Cash Withdrawal</DialogTitle>
+                <DialogTitle fontWeight={700}>{t('userDash.withdrawTitle')}</DialogTitle>
                 <DialogContent dividers>
                     {modalError && <Alert severity="error" sx={{ mb: 2 }}>{modalError}</Alert>}
                     {modalSuccess && <Alert severity="success" sx={{ mb: 2 }}>{modalSuccess}</Alert>}
-
                     {data?.accounts?.length === 0 ? (
-                        <Alert severity="warning" sx={{ mb: 2 }}>
-                            You do not have any open bank accounts to withdraw funds from.
-                        </Alert>
+                        <Alert severity="warning" sx={{ mb: 2 }}>{t('userDash.noAccountsToWithdraw')}</Alert>
                     ) : (
-                        <TextField
-                            select
-                            fullWidth
-                            label="Source Account"
-                            value={selectedAccountId}
-                            onChange={(e) => setSelectedAccountId(e.target.value)}
-                            margin="normal"
-                        >
+                        <TextField select fullWidth label={t('userDash.sourceAccount')} value={selectedAccountId} onChange={(e) => setSelectedAccountId(e.target.value)} margin="normal">
                             {data?.accounts?.map((acc) => (
                                 <MenuItem key={acc.id} value={acc.id}>
-                                    {acc.account_number} ({formatType(acc.account_type)}) — ${Number(acc.balance).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                    {acc.account_number} ({formatType(acc.account_type)}) — {formatCurrency(acc.balance)}
                                 </MenuItem>
                             ))}
                         </TextField>
                     )}
-
-                    <TextField
-                        fullWidth
-                        label="Withdrawal Amount ($)"
-                        type="number"
-                        value={amount}
-                        onChange={(e) => setAmount(e.target.value)}
-                        margin="normal"
-                        inputProps={{ min: "0.01", step: "0.01" }}
-                        required
-                        disabled={data?.accounts?.length === 0}
-                    />
-                    <TextField
-                        fullWidth
-                        label="Reason"
-                        value={description}
-                        onChange={(e) => setDescription(e.target.value)}
-                        margin="normal"
-                        placeholder="e.g. Counter withdrawal"
-                        disabled={data?.accounts?.length === 0}
-                    />
+                    <TextField fullWidth label={`${t('userDash.withdrawAmount')} (FRW)`} type="number" value={amount} onChange={(e) => setAmount(e.target.value)} margin="normal" inputProps={{ min: '0.01', step: '0.01' }} required disabled={data?.accounts?.length === 0} />
+                    <TextField fullWidth label={t('common.reason')} value={description} onChange={(e) => setDescription(e.target.value)} margin="normal" placeholder={t('userDash.withdrawPlaceholder')} disabled={data?.accounts?.length === 0} />
                 </DialogContent>
                 <DialogActions sx={{ p: 2 }}>
-                    <Button onClick={() => setWithdrawOpen(false)}>Cancel</Button>
-                    <Button
-                        onClick={handleWithdraw}
-                        variant="contained"
-                        color="warning"
-                        disabled={actionLoading || data?.accounts?.length === 0}
-                    >
-                        {actionLoading ? <CircularProgress size={20} /> : 'Confirm Withdrawal'}
+                    <Button onClick={() => setWithdrawOpen(false)}>{t('common.cancel')}</Button>
+                    <Button onClick={handleWithdraw} variant="contained" color="warning" disabled={actionLoading || data?.accounts?.length === 0}>
+                        {actionLoading ? <CircularProgress size={20} /> : t('userDash.confirmWithdraw')}
                     </Button>
                 </DialogActions>
             </Dialog>
 
             {/* Open Account Modal */}
             <Dialog open={accountOpen} onClose={() => setAccountOpen(false)} maxWidth="sm" fullWidth>
-                <DialogTitle fontWeight={700}>Open a New Bank Account</DialogTitle>
+                <DialogTitle fontWeight={700}>{t('userDash.openNewAccount')}</DialogTitle>
                 <DialogContent dividers>
                     {modalError && <Alert severity="error" sx={{ mb: 2 }}>{modalError}</Alert>}
                     {modalSuccess && <Alert severity="success" sx={{ mb: 2 }}>{modalSuccess}</Alert>}
-                    <TextField
-                        select
-                        fullWidth
-                        label="Select Account Type"
-                        value={newAccountTypeId}
-                        onChange={(e) => setNewAccountTypeId(e.target.value)}
-                        margin="normal"
-                    >
+                    <TextField select fullWidth label={t('userDash.selectAccountType')} value={newAccountTypeId} onChange={(e) => setNewAccountTypeId(e.target.value)} margin="normal">
                         {accountTypes.map((type) => (
                             <MenuItem key={type.id} value={type.id}>
-                                {type.name} — Min Balance: ${type.minimum_balance} | Interest: {type.interest_rate}%
+                                {type.name} — {t('userDash.minBalance')}: {formatCurrency(type.minimum_balance)} | {t('userDash.interest')}: {type.interest_rate}%
                             </MenuItem>
                         ))}
                     </TextField>
-                    <TextField
-                        fullWidth
-                        label="Custom Account Nickname (optional)"
-                        value={newAccountName}
-                        onChange={(e) => setNewAccountName(e.target.value)}
-                        margin="normal"
-                        placeholder="e.g. Rainy Day Savings"
-                    />
-                    <TextField
-                        fullWidth
-                        label="Initial Opening Deposit ($)"
-                        type="number"
-                        value={amount}
-                        onChange={(e) => setAmount(e.target.value)}
-                        margin="normal"
-                        placeholder="0.00"
-                        inputProps={{ min: "0", step: "0.01" }}
-                    />
+                    <TextField fullWidth label={t('userDash.accountNickname')} value={newAccountName} onChange={(e) => setNewAccountName(e.target.value)} margin="normal" placeholder={t('userDash.nicknamePlaceholder')} />
+                    <TextField fullWidth label={`${t('userDash.initialDeposit')} (FRW)`} type="number" value={amount} onChange={(e) => setAmount(e.target.value)} margin="normal" placeholder="0.00" inputProps={{ min: '0', step: '0.01' }} />
                 </DialogContent>
                 <DialogActions sx={{ p: 2 }}>
-                    <Button onClick={() => setAccountOpen(false)}>Cancel</Button>
+                    <Button onClick={() => setAccountOpen(false)}>{t('common.cancel')}</Button>
                     <Button onClick={handleCreateAccount} variant="contained" color="secondary" disabled={actionLoading}>
-                        {actionLoading ? <CircularProgress size={20} /> : 'Open Account'}
+                        {actionLoading ? <CircularProgress size={20} /> : t('userDash.openAccount')}
                     </Button>
                 </DialogActions>
             </Dialog>
 
             {/* Receipt Modal */}
-            <ReceiptModal
-                open={Boolean(receiptTx)}
-                onClose={() => setReceiptTx(null)}
-                transaction={receiptTx}
-            />
+            <ReceiptModal open={Boolean(receiptTx)} onClose={() => setReceiptTx(null)} transaction={receiptTx} />
         </Container>
     );
 }

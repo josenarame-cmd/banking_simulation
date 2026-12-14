@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import { Link as RouterLink, Navigate, useNavigate } from 'react-router-dom';
 import {
     Container,
     Box,
@@ -16,7 +16,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 
 export default function Login() {
-    const { login, sessionExpired } = useAuth();
+    const { login, sessionExpired, user, token, loading: authLoading } = useAuth();
     const { t } = useLanguage();
     const navigate = useNavigate();
 
@@ -24,6 +24,18 @@ export default function Login() {
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
+
+    if (authLoading) {
+        return (
+            <Container maxWidth="sm" sx={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <CircularProgress />
+            </Container>
+        );
+    }
+
+    if (token && user) {
+        return <Navigate to="/accounts" replace />;
+    }
 
     const handleSubmit = async (e) => {
         e.preventDefault();

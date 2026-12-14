@@ -437,6 +437,7 @@ export default {
         primaryCta: 'Fungura konti',
         secondaryCta: 'Bara amafaranga yo kuzigama',
         openBanking: 'Jya muri sisitemu',
+        openAccounts: 'Reba konti',
         heroPointOne: 'Ibikorwa byose bibarwa muri FRW',
         heroPointTwo: 'Amakuru ya konti asobanutse',
         heroPointThree: 'Hitamo rumwe mu ndimi eshatu',

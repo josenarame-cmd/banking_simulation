@@ -437,6 +437,7 @@ export default {
         primaryCta: 'Créer un compte',
         secondaryCta: 'Estimer mon épargne',
         openBanking: 'Accéder à la banque',
+        openAccounts: 'Voir les comptes',
         heroPointOne: 'Opérations en FRW',
         heroPointTwo: 'Activité du compte lisible',
         heroPointThree: 'Trois langues au choix',

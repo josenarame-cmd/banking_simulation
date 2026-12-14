@@ -43,8 +43,8 @@ export default function LandingPage() {
     const { user } = useAuth();
     const { language, setLanguage, t, formatCurrency } = useLanguage();
     const { toggleColorMode } = useColorMode();
-    const startPath = user ? '/portal' : '/register';
-    const primaryLabel = user ? t('landing.openBanking') : t('landing.primaryCta');
+    const startPath = user ? '/login' : '/register';
+    const primaryLabel = user ? t('landing.signIn') : t('landing.primaryCta');
     const [monthlySaving, setMonthlySaving] = useState(150000);
     const [savingYears, setSavingYears] = useState(2);
     const totalContributions = monthlySaving * savingYears * 12;
@@ -171,7 +171,7 @@ export default function LandingPage() {
                                     '&:hover': { background: 'linear-gradient(110deg, #099365, #18aa79)' },
                                 }}
                             >
-                                {user ? t('landing.openBanking') : t('landing.getStarted')}
+                                {user ? t('landing.signIn') : t('landing.getStarted')}
                             </Button>
                         </Stack>
                     </Stack>

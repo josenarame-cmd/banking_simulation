@@ -425,6 +425,7 @@ export default {
         primaryCta: 'Create an account',
         secondaryCta: 'Try the savings estimate',
         openBanking: 'Go to banking',
+        openAccounts: 'View accounts',
         heroPointOne: 'FRW-denominated workflows',
         heroPointTwo: 'Clear account activity',
         heroPointThree: 'Three language options',
